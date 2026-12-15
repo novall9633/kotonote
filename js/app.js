@@ -1,0 +1,253 @@
+/* 화면 그리기와 조작 */
+(function () {
+  "use strict";
+  var K = window.KN, state = K.load(), main = document.getElementById("main"), toastEl = document.querySelector(".toast");
+  var result = null, filter = "all", term = "", toastTimer;
+
+  /* ---------- 작은 도구 ---------- */
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function persist() { if (!K.save(state)) toast("이 브라우저가 저장을 막고 있어요. 창을 닫으면 기록이 사라져요."); }
+  function toast(msg) { toastEl.textContent = msg; toastEl.classList.add("on"); clearTimeout(toastTimer); toastTimer = setTimeout(function () { toastEl.classList.remove("on"); }, 3500); }
+  function ruby(text) {
+    return esc(text).replace(/([一-龯々]+)\[([ぁ-ん]+)\]/g, state.settings.furigana ? "<ruby>$1<rt>$2</rt></ruby>" : "$1");
+  }
+  function plain(text) { return text.replace(/\[[ぁ-ん]+\]/g, ""); }
+  // 한자 칸: 위 = 일본어 읽기, 아래 = 한국 한자음. 가릴 것은 물음표 대신 빈칸으로 둔다
+  function cells(w, o) {
+    o = o || {};
+    return '<div class="gk ' + (o.size || "") + '">' + w.parts.map(function (p) {
+      return '<span class="gk-c"><span class="gk-y" lang="ja">' + (o.hideKana ? "&nbsp;" : p[1]) + '</span><span class="gk-k" lang="ja">' + p[0] + '</span><span class="gk-h">' + (o.hideKo ? "&nbsp;" : p[2]) + "</span></span>";
+    }).join("") + "</div>";
+  }
+  function hangul(w) { return state.settings.hangul ? '<p class="hangul">한글로 쓰면 <b>' + K.toHangul(w.kana) + "</b></p>" : ""; }
+  function dateText(key) { var p = key.split("-"); return +p[1] + "월 " + +p[2] + "일"; }
+
+  /* ---------- 소리 ---------- */
+  var synth = window.speechSynthesis;
+  function speak(text) {
+    if (!synth) { toast("이 브라우저는 소리 내어 읽기를 지원하지 않아요."); return; }
+    var voices = synth.getVoices(), ja = voices.filter(function (v) { return /^ja/i.test(v.lang); })[0];
+    if (voices.length && !ja) { toast("이 기기에 일본어 음성이 없어요. 기기 설정에서 일본어 음성을 추가하면 들을 수 있어요."); return; }
+    var u = new SpeechSynthesisUtterance(text);
+    u.lang = "ja-JP"; u.rate = .85; if (ja) u.voice = ja;
+    synth.cancel(); synth.speak(u);
+  }
+  if (synth) synth.getVoices();
+  function sayBtn(text, label) { return '<button type="button" class="say" data-say="' + esc(text) + '" aria-label="' + esc(label) + '"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 8v4h3l4 3.500v-11L6 8z"/><path d="M13 7.300a4 4 0 0 1 0 5.400M15.300 5a7.200 7.200 0 0 1 0 10"/></svg>듣기</button>'; }
+
+  /* ---------- 하나마루: 일본 선생님이 잘한 숙제에 그려 주는 꽃 동그라미 ---------- */
+  function hanamaru() {
+    var d = "", i, t, r, n = 8, R = 66, a;
+    for (i = 0; i <= 90; i++) { t = i / 90 * Math.PI * 5; r = 5 + t * 2.500; d += (i ? "L" : "M") + (100 + r * Math.cos(t)).toFixed(1) + " " + (100 + r * Math.sin(t)).toFixed(1); }
+    for (i = 0; i <= n; i++) { a = i / n * Math.PI * 2 + Math.PI; d += (i ? "A28 28 0 0 1 " : "M") + (100 + R * Math.cos(a)).toFixed(1) + " " + (100 + R * Math.sin(a)).toFixed(1); }
+    return '<svg class="hanamaru" viewBox="0 0 200 200" role="img" aria-label="참 잘했어요 꽃 동그라미"><path pathLength="1" d="' + d + '"/></svg>';
+  }
+
+  /* ---------- 오늘 ---------- */
+  function week() {
+    var t = K.today(), out = "", names = "일월화수목금토";
+    for (var i = 6; i >= 0; i--) {
+      var k = K.addDays(t, -i), p = k.split("-"), on = !!state.days[k];
+      out += '<li class="' + (on ? "on" : "") + (i ? "" : " now") + '"><span>' + names[new Date(+p[0], +p[1] - 1, +p[2]).getDay()] + '</span><b>' + +p[2] + '</b><span class="sr">' + (on ? "공부했어요" : "기록 없음") + "</span></li>";
+    }
+    return out;
+  }
+  function viewToday() {
+    var i = K.nextSet(state), due = K.dueWords(state).length, done = !!state.days[K.today()], s = state.session, n = K.streak(state);
+    var learned = Object.keys(state.words).length, h, sub, btn = "", preview = "", extra = "";
+    var left = i < 0 ? [] : K.sets[i].words.filter(function (w) { return !state.words[w.id]; });
+    if (s) {
+      h = "하던 공부가 남아 있어요"; sub = "멈춘 곳부터 이어서 할 수 있어요.";
+      btn = '<button type="button" class="btn" data-go="resume">이어서 하기</button>';
+    } else if (!learned) {
+      h = "한자음을 알면,<br>일본어가 들려요"; sub = "약속은 ‘야쿠소쿠’, 준비는 똑같이 ‘준비’. 이미 아는 소리에서 시작해 하루 다섯 단어씩 익혀요.";
+      btn = '<button type="button" class="btn" data-go="new">첫 다섯 단어 시작하기</button>';
+    } else if (!done) {
+      h = left.length ? "오늘의 " + ["", "한", "두", "세", "네", "다섯"][left.length] + " 단어" : due ? "복습할 시간이에요" : "모든 단어를 배웠어요";
+      sub = left.length ? "‘" + K.sets[i].title + "’" + (due ? ", 복습 " + Math.min(due, K.MAX_REVIEW) + "개" : "") : due ? "단어 " + due + "개가 기다리고 있어요." : "오늘은 복습할 단어가 없어요. 단어장에서 천천히 다시 읽어 보세요.";
+      if (left.length || due) btn = '<button type="button" class="btn" data-go="new">시작하기</button>';
+      else btn = '<a class="btn" href="#words">단어장 보기</a>';
+    } else {
+      h = "오늘 공부를 마쳤어요"; sub = due ? "복습할 단어가 " + due + "개 더 있어요." : "내일 다시 만나요. 더 하고 싶으면 다음 단어를 먼저 배워도 돼요.";
+      if (due) btn = '<button type="button" class="btn" data-go="review">복습 이어서 하기</button>';
+      if (left.length) extra = '<button type="button" class="btn ghost" data-go="new">다음 ' + left.length + "단어 먼저 배우기</button>";
+    }
+    if (left.length && !s) preview = '<section class="preview" aria-labelledby="pv"><h2 id="pv">' + (done ? "다음에 배울 말" : "오늘 배울 말") + " <span>" + K.sets[i].title + '</span></h2><ul>' + left.map(function (w) { return "<li>" + cells(w, { size: "sm", hideKana: true }) + "</li>"; }).join("") + "</ul></section>";
+    return '<section class="hero"><div><h1>' + h + '</h1><p class="lead">' + sub + '</p><div class="row">' + btn + extra + "</div></div>" + cells(left[0] || K.dueWords(state)[0] || K.byId["約束"], { size: "lg" }) + "</section>" + preview +
+      '<section class="log" aria-labelledby="lg"><h2 id="lg">' + (n ? n + "일째 이어 가고 있어요" : "이번 주 기록") + '</h2><ol class="week">' + week() + '</ol><p class="counts">배운 단어 <b>' + learned + "</b> / " + K.words.length + (learned ? ' <span aria-hidden="true">·</span> 지금 복습할 단어 <b>' + due + "</b>" : "") + "</p></section>";
+  }
+
+  /* ---------- 공부하기 ---------- */
+  function bar(now, total, label) { return '<div class="lesson-top"><button type="button" class="link" data-go="pause">그만하기</button><div class="bar" role="progressbar" aria-label="' + label + '" aria-valuemin="0" aria-valuemax="' + total + '" aria-valuenow="' + now + '"><i style="width:' + now / total * 100 + '%"></i></div><span class="num">' + now + "/" + total + "</span></div>"; }
+  function ruleLine(w) {
+    var seen = {}, list = w.parts.filter(function (p) { var f = K.finalOf(p[2]); if (!f || seen[p[0]] || !K.follows(f, p[1])) return false; seen[p[0]] = 1; return true; });
+    return list.length ? '<p class="rule-line">' + list.map(function (p) { return "<span>" + p[2] + " → <b lang=\"ja\">" + p[1] + "</b></span>"; }).join("") + '<a href="#rules" data-leave>받침 ' + list.map(function (p) { return K.finalOf(p[2]); }).filter(function (f, i, a) { return a.indexOf(f) === i; }).join(", ") + " 규칙</a></p>" : "";
+  }
+  function viewLesson() {
+    var s = state.session;
+    if (!s) return result ? viewResult() : viewToday();
+    var total = s.fresh.length + s.queue.length;
+    if (s.card < s.fresh.length) {
+      var w = K.byId[s.fresh[s.card]];
+      return bar(s.card, total, "공부한 정도") + '<section class="card"><h1 class="sr">새 단어 ' + (s.card + 1) + ": " + w.ko + "</h1>" + cells(w, { size: "lg" }) +
+        '<p class="mean">' + w.ko + "</p>" + hangul(w) + '<div class="row center">' + sayBtn(w.kana, w.ko + " 발음 듣기") + "</div>" + (w.note ? '<p class="note">' + w.note + "</p>" : ruleLine(w)) +
+        '<div class="ex"><p lang="ja">' + ruby(w.ex) + "</p><p>" + w.exKo + "</p>" + sayBtn(plain(w.ex), "예문 듣기") + '</div><div class="row center">' + (s.card ? '<button type="button" class="btn ghost" data-go="back">이전</button>' : "") +
+        '<button type="button" class="btn" data-go="card">' + (s.card + 1 < s.fresh.length ? "다음 단어" : "문제 풀기") + "</button></div></section>";
+    }
+    var q = s.queue[s.at], qw = K.byId[q.id], read = q.type === "reading", picked = s.picked;
+    var answered = picked !== undefined && picked !== null, right = answered && picked === q.answer;
+    return bar(s.fresh.length + s.at, total, "공부한 정도") + '<section class="card"><h1 class="ask" tabindex="-1">' + (q.again ? "한 번 더! " : "") + (read ? "어떻게 읽을까요?" : "무슨 뜻일까요?") + "</h1>" +
+      cells(qw, { size: "lg", hideKana: read && !answered, hideKo: !read && !answered && !s.hint }) +
+      (!read && !answered ? '<button type="button" class="link hint" data-go="hint"' + (s.hint ? " hidden" : "") + ">한국 한자음 보기</button>" : "") +
+      '<ol class="opts">' + q.options.map(function (o, i) {
+        var c = answered ? (o === q.answer ? " ok" : o === picked ? " no" : " dim") : "";
+        return '<li><button type="button" class="opt' + c + '" data-pick="' + i + '"' + (answered ? " disabled" : "") + (read ? ' lang="ja"' : "") + '><kbd aria-hidden="true">' + (i + 1) + "</kbd><span>" + esc(o) + (read && state.settings.hangul ? ' <small lang="ko">' + K.toHangul(o) + "</small>" : "") + "</span>" + (answered && o === q.answer ? '<em>정답</em>' : answered && o === picked ? "<em>내 답</em>" : "") + "</button></li>";
+      }).join("") + '</ol><div class="fb' + (answered ? " on" : "") + '" role="status">' + (answered ? '<p class="verdict ' + (right ? "ok" : "no") + '">' + (right ? "맞았어요" : "아쉬워요. 마지막에 한 번 더 나와요") + "</p>" + (read ? ruleLine(qw) : qw.note ? '<p class="note">' + qw.note + "</p>" : "") : "") + "</div>" +
+      (answered ? '<div class="row center">' + sayBtn(qw.kana, "발음 듣기") + '<button type="button" class="btn" data-go="next">' + (s.at + 1 < s.queue.length ? "다음" : "결과 보기") + "</button></div>" : "") + "</section>";
+  }
+  function viewResult() {
+    var r = result, perfect = !r.missed.length, left = K.nextSet(state);
+    return '<section class="card done">' + hanamaru() + "<h1>" + (perfect ? "모두 한 번에 맞혔어요" : "오늘도 해냈어요") + '</h1><p class="lead">' + r.total + "문제 가운데 " + r.ok + "개를 한 번에 맞혔어요." + (r.fresh.length ? " 새 단어는 내일 다시 물어볼게요." : "") + "</p>" +
+      (perfect ? "" : '<h2>다시 볼 단어</h2><ul class="missed">' + r.missed.map(function (id) { var w = K.byId[id]; return "<li>" + cells(w, { size: "sm" }) + "<span>" + w.ko + "</span></li>"; }).join("") + "</ul>") +
+      '<div class="row center"><a class="btn" href="#today">오늘 화면으로</a>' + (left >= 0 ? '<button type="button" class="btn ghost" data-go="new">더 배우기</button>' : "") + "</div></section>";
+  }
+
+  /* ---------- 단어장 ---------- */
+  function wordState(w) { var r = state.words[w.id]; return !r ? "아직 안 배웠어요" : r.due <= K.today() ? "복습할 때예요" : dateText(r.due) + " 복습"; }
+  function wordList() {
+    var q = term.trim().toLowerCase();
+    var list = K.words.filter(function (w) {
+      var r = state.words[w.id];
+      if (filter === "learned" && !r) return false;
+      if (filter === "missed" && !(r && r.miss)) return false;
+      if (filter === "memo" && !state.memo[w.id]) return false;
+      return !q || [w.id, w.kana, w.ko, w.sino, K.toHangul(w.kana), state.memo[w.id] || ""].join(" ").toLowerCase().indexOf(q) >= 0;
+    });
+    if (!list.length) return '<p class="empty">' + (q ? "‘" + esc(term.trim()) + "’에 맞는 단어가 없어요. 한자, 히라가나, 한국어 뜻으로 찾아보세요." : filter === "missed" ? "틀린 단어가 없어요." : filter === "memo" ? "아직 메모가 없어요. 단어를 펼치면 나만의 외우는 방법을 적을 수 있어요." : "아직 배운 단어가 없어요. 오늘 화면에서 첫 다섯 단어를 시작해 보세요.") + "</p>";
+    return '<p class="found">' + list.length + "개</p>" + list.map(function (w) {
+      return '<details class="w"><summary><span class="w-k" lang="ja">' + w.id + '</span><span class="w-y" lang="ja">' + w.kana + '</span><span class="w-m">' + w.ko + '</span><span class="w-s">' + wordState(w) + "</span></summary><div class=\"w-in\">" + cells(w) + "<div>" + hangul(w) + (w.note ? '<p class="note">' + w.note + "</p>" : "") + '<div class="ex"><p lang="ja">' + ruby(w.ex) + "</p><p>" + w.exKo + '</p></div><div class="row">' + sayBtn(w.kana, w.ko + " 발음 듣기") + '</div><label class="memo">나만의 메모<textarea rows="2" maxlength="300" data-memo="' + w.id + '" placeholder="외우는 방법을 적어 보세요">' + esc(state.memo[w.id] || "") + "</textarea></label></div></div></details>";
+    }).join("");
+  }
+  function viewWords() {
+    var tabs = [["all", "전체"], ["learned", "배운 단어"], ["missed", "틀린 단어"], ["memo", "메모한 단어"]];
+    return '<h1>단어장</h1><div class="tools"><label class="sr" for="q">단어 찾기</label><input id="q" type="search" placeholder="한자, 히라가나, 뜻으로 찾기" value="' + esc(term) + '"><div class="chips" role="group" aria-label="보기">' + tabs.map(function (t) { return '<button type="button" data-filter="' + t[0] + '" aria-pressed="' + (filter === t[0]) + '">' + t[1] + "</button>"; }).join("") + '</div></div><div id="list">' + wordList() + "</div>";
+  }
+
+  /* ---------- 소리 규칙 ---------- */
+  var RULES = [
+    ["ㄱ", "く 또는 き로 끝나요", "받침 ㄱ이 있던 자리에 짧은 ‘쿠’나 ‘키’가 붙어요."],
+    ["ㄹ", "つ 또는 ち로 끝나요", "뒤에 오는 소리에 따라 작은 っ로 줄기도 해요."],
+    ["ㅇ", "길게 늘려요", "받침 ㅇ은 앞소리를 う나 い로 길게 끄는 소리가 돼요. 한국인이 빠뜨리기 쉬운 부분이에요."],
+    ["ㄴ", "ん으로 끝나요", "받침 ㄴ은 거의 그대로 ん이에요."],
+    ["ㅁ", "ん으로 끝나요", "일본어에는 ㅁ 받침이 따로 없어서 ㄴ과 똑같이 ん이 돼요."],
+    ["ㅂ", "う로 길게 끝나요", "받침 ㅂ은 대개 사라지고 앞소리가 길어져요."]
+  ];
+  function viewRules() {
+    var pairs = K.soundPairs();
+    return '<h1>소리 규칙</h1><p class="lead">한국 한자음의 받침을 보면 일본어 읽기의 끝소리를 짐작할 수 있어요. 예외도 있으니 처음 보는 단어를 찍어 볼 때 쓰세요.</p>' + RULES.map(function (r) {
+      var list = pairs[r[0]] || [], fit = list.filter(function (p) { return p.fits; }), odd = list.filter(function (p) { return !p.fits; });
+      function li(p) { return '<li><span class="p-ko">' + p.ko + '</span><span class="p-k" lang="ja">' + p.kanji + '</span><span class="p-y" lang="ja">' + p.kana + "</span></li>"; }
+      return '<section class="rule"><div class="rule-h"><span class="final" aria-hidden="true">' + r[0] + "</span><div><h2>받침 " + r[0] + "은 " + r[1] + "</h2><p>" + r[2] + '</p></div></div><ul class="pairs">' + fit.map(li).join("") + "</ul>" + (odd.length ? '<p class="odd">예외</p><ul class="pairs">' + odd.map(li).join("") + "</ul>" : "") + "</section>";
+    }).join("") + '<p class="fine">Kotonote에 들어 있는 ' + K.words.length + "단어에서 뽑은 보기예요.</p>";
+  }
+
+  /* ---------- 설정 · 소개 ---------- */
+  function toggle(key, label, desc) { return '<label class="set"><span><b>' + label + "</b><small>" + desc + '</small></span><input type="checkbox" role="switch" data-set="' + key + '"' + (state.settings[key] ? " checked" : "") + "></label>"; }
+  function viewSettings() {
+    return "<h1>설정</h1>" + toggle("hangul", "한글 발음 같이 보기", "히라가나를 아직 다 못 읽어도 시작할 수 있어요. 비슷하게 적은 것이라 실제 소리는 듣기로 확인하세요.") + toggle("furigana", "예문에 후리가나 보기", "예문의 한자 위에 읽는 법을 작게 보여 줘요.") +
+      '<section class="data"><h2>내 기록</h2><p>기록은 이 브라우저에만 있어요. 다른 기기로 옮기거나 브라우저를 지우기 전에는 파일로 받아 두세요.</p><div class="row"><button type="button" class="btn ghost" data-go="export">파일로 받기</button><button type="button" class="btn ghost" data-go="import">파일에서 불러오기</button><input type="file" id="file" accept="application/json,.json" hidden><button type="button" class="btn danger" data-go="reset">모두 지우기</button></div></section>';
+  }
+  function viewAbout() {
+    return '<article class="about" lang="en"><h1>Kotonote</h1><p class="lead">Japanese for Korean speakers, starting from the sounds they already know.</p>' + cells(K.byId["約束"], { size: "lg" }) +
+      "<p>Korean and Japanese share thousands of words written with the same Chinese characters. A Korean speaker already says <b>yaksok</b> for “promise”. In Japanese it is <b>yakusoku</b>. A course made for everyone can’t use that head start.</p><p>Kotonote lines the two readings up, character by character, and teaches the sound rules between them. Learners study five words a day, answer a short quiz, and see each word again after 1, 3, 7, 14 and 30 days.</p>" +
+      "<h2>What works today</h2><ul><li>" + K.words.length + " words in " + K.sets.length + " daily sets, each with an example sentence</li><li>Meaning and reading quizzes. Wrong readings are built from typical mistakes, such as dropped long vowels</li><li>Spaced review, streaks, a searchable word list and personal notes</li><li>Sound rules with examples and exceptions</li><li>No sign-up. Progress stays in the learner’s browser</li></ul>" +
+      '<p>The interface is in Korean because the learners are Korean speakers. This is an early version, built by one person with AI coding tools.</p><a class="btn" href="#today">Try today’s words</a></article>';
+  }
+
+  /* ---------- 길 찾기 ---------- */
+  var VIEWS = { today: viewToday, lesson: viewLesson, words: viewWords, rules: viewRules, settings: viewSettings, about: viewAbout };
+  var TITLES = { today: "오늘", lesson: "공부하기", words: "단어장", rules: "소리 규칙", settings: "설정", about: "About" };
+  function route() { var r = location.hash.slice(1); return VIEWS[r] ? r : "today"; }
+  function render(move) {
+    var r = route();
+    if (r === "lesson" && !state.session && !result) { location.replace("#today"); return; }
+    if (r !== "lesson") result = null;
+    main.innerHTML = VIEWS[r]();
+    main.dataset.view = r;
+    document.title = TITLES[r] + " | Kotonote";
+    document.querySelectorAll(".top nav a").forEach(function (a) { if (a.getAttribute("href") === "#" + r) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
+    if (move) { window.scrollTo(0, 0); var h = main.querySelector("h1"); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } }
+  }
+  function open(withNew) {
+    var s = K.newSession(state, withNew);
+    if (!s) { toast("지금은 복습할 단어가 없어요."); return; }
+    result = null; state.session = s; persist();
+    if (route() === "lesson") render(true); else location.hash = "#lesson";
+  }
+  function pick(i) {
+    var s = state.session; if (!s || s.card < s.fresh.length || (s.picked !== undefined && s.picked !== null)) return;
+    var q = s.queue[s.at]; if (!q.options[i]) return;
+    s.picked = q.options[i];
+    K.answer(s, s.picked);
+    persist(); render();
+    var n = main.querySelector('[data-go="next"]'); if (n) n.focus();
+  }
+
+  var DO = {
+    "new": function () { open(true); },
+    review: function () { open(false); },
+    resume: function () { location.hash = "#lesson"; },
+    pause: function () { location.hash = "#today"; },
+    card: function () { state.session.card++; persist(); render(true); },
+    back: function () { state.session.card--; persist(); render(true); },
+    hint: function () { state.session.hint = true; persist(); render(); var o = main.querySelector(".opt"); if (o) o.focus(); },
+    next: function () {
+      var s = state.session; s.picked = null; s.hint = false; s.at++;
+      if (s.at >= s.queue.length) result = K.finish(state);
+      persist(); render(true);
+    },
+    "export": function () {
+      var a = document.createElement("a"), url = URL.createObjectURL(new Blob([JSON.stringify(state, null, 1)], { type: "application/json" }));
+      a.href = url; a.download = "kotonote-" + K.today() + ".json"; a.click(); setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    },
+    "import": function () { document.getElementById("file").click(); },
+    reset: function () {
+      if (!confirm("배운 단어, 메모, 날짜 기록을 모두 지울까요? 되돌릴 수 없어요.")) return;
+      state = K.blank(); persist(); render(); toast("모두 지웠어요.");
+    }
+  };
+
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-go],[data-pick],[data-say],[data-filter]"); if (!b) return;
+    if (b.dataset.go) DO[b.dataset.go]();
+    else if (b.dataset.pick) pick(+b.dataset.pick);
+    else if (b.dataset.say) speak(b.dataset.say);
+    else { filter = b.dataset.filter; main.querySelectorAll("[data-filter]").forEach(function (x) { x.setAttribute("aria-pressed", x === b); }); document.getElementById("list").innerHTML = wordList(); }
+  });
+  document.addEventListener("input", function (e) {
+    var t = e.target;
+    if (t.id === "q") { term = t.value; document.getElementById("list").innerHTML = wordList(); }
+    else if (t.dataset.memo) { if (t.value.trim()) state.memo[t.dataset.memo] = t.value; else delete state.memo[t.dataset.memo]; persist(); }
+  });
+  document.addEventListener("change", function (e) {
+    var t = e.target;
+    if (t.dataset.set) { state.settings[t.dataset.set] = t.checked; persist(); }
+    else if (t.id === "file" && t.files[0]) {
+      t.files[0].text().then(function (text) {
+        var raw = JSON.parse(text);
+        if (!raw || !raw.words || !raw.days) throw new Error("shape");
+        if (Object.keys(state.words).length && !confirm("지금 기록을 불러온 파일로 바꿀까요?")) return;
+        state = K.clean(raw); persist(); render(); toast("기록을 불러왔어요. 배운 단어 " + Object.keys(state.words).length + "개");
+      }).catch(function () { toast("Kotonote에서 받은 기록 파일이 아니에요."); });
+      t.value = "";
+    }
+  });
+  document.addEventListener("keydown", function (e) {
+    if (route() !== "lesson" || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (/^[1-4]$/.test(e.key)) pick(+e.key - 1);
+  });
+  // 다른 탭에서 공부했으면 그 기록을 따라간다
+  window.addEventListener("storage", function (e) { if (e.key === "kotonote-v1") { state = K.load(); render(); } });
+  window.addEventListener("hashchange", function () { if (location.hash === "#main") { main.focus(); return; } render(true); });
+  render();
+})();
