@@ -1,0 +1,37 @@
+# 단어와 예문의 음성 파일을 만든다. 손으로 실행하고, 결과는 내려받아 확인한 뒤 audio/ 에 넣는다.
+name: make-audio
+on:
+  workflow_dispatch:
+    inputs:
+      voice:
+        description: VOICEVOX Nemo style id (비우면 첫 번째 음성)
+        required: false
+permissions:
+  contents: read
+jobs:
+  make:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get VOICEVOX Nemo engine
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/nemo.vvpp" https://github.com/VOICEVOX/voicevox_nemo_engine/releases/download/0.26.0/voicevox_engine-linux-cpu-x64-0.26.0.vvpp
+          echo "c28722fe4af0f52907111317c8fc33471f3bf301209e365dc50ec417dd130d56  $RUNNER_TEMP/nemo.vvpp" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/nemo" && unzip -q "$RUNNER_TEMP/nemo.vvpp" -d "$RUNNER_TEMP/nemo"
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - name: Make audio
+        env:
+          VOICE: ${{ inputs.voice }}
+        run: |
+          chmod +x "$RUNNER_TEMP/nemo/run"
+          (cd "$RUNNER_TEMP/nemo" && ./run --host 127.0.0.1 --port 50121 > "$RUNNER_TEMP/engine.log" 2>&1 &)
+          timeout 120 bash -c 'until curl -sf http://127.0.0.1:50121/version; do sleep 1; done' || { tail -50 "$RUNNER_TEMP/engine.log"; exit 1; }
+          node tools/words_json.js
+          python3 tools/make_audio.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: audio
+          path: |
+            audio/
+            report.txt

@@ -203,3 +203,4 @@ input[type="search"], textarea { width: 100%; border: 1.5px solid var(--grid); b
 }
 @media (max-width: 620px) and (hover: none) { .opt kbd { display: none; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+.credit { margin-top: 2rem; }

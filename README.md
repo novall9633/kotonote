@@ -23,9 +23,13 @@ https://kotonote.tech
 | `js/core.js` | 날짜, 저장, 복습 간격, 퀴즈 만들기 |
 | `js/app.js` | 화면 |
 | `css/style.css` | 모양 |
+| `audio/` | 단어(`w01`…)와 예문(`e01`…) 음성 |
+| `tools/`, `.github/workflows/audio.yml` | 음성 파일 만들기 |
 
 기록은 브라우저의 `localStorage`에만 저장하고 서버로 보내지 않아요. 글꼴은 Google Fonts에서 불러와요.
 
 ## 알아 둘 점
+
+음성은 [VOICEVOX Nemo](https://voicevox.hiroshiba.jp/nemo/)로 만들어요. (음성: VOICEVOX Nemo) 파일이 없으면 기기의 일본어 음성으로 읽어요.
 
 단어와 예문은 AI 도구의 도움으로 썼고, 아직 일본어 원어민의 검수를 받지 않았어요.
