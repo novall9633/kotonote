@@ -98,7 +98,7 @@
     if (s.card < s.fresh.length) {
       var w = K.byId[s.fresh[s.card]];
       return bar(s.card, total, "공부한 정도") + '<section class="card"><h1 class="sr">새 단어 ' + (s.card + 1) + ": " + w.ko + "</h1>" + cells(w, { size: "lg" }) +
-        '<p class="mean">' + w.ko + "</p>" + hangul(w) + '<div class="row center">' + sayBtn(w, false, w.ko + " 발음 듣기") + "</div>" + (w.note ? '<p class="note">' + w.note + "</p>" : ruleLine(w)) +
+        '<p class="mean">' + (w.trap ? '<span data-mark="line">' + w.ko + "</span>" : w.ko) + "</p>" + hangul(w) + '<div class="row center">' + sayBtn(w, false, w.ko + " 발음 듣기") + "</div>" + (w.note ? '<p class="note">' + w.note + "</p>" : ruleLine(w)) +
         '<div class="ex"><p lang="ja">' + ruby(w.ex) + "</p><p>" + w.exKo + "</p>" + sayBtn(w, true, "예문 듣기") + '</div><div class="row center">' + (s.card ? '<button type="button" class="btn ghost" data-go="back">이전</button>' : "") +
         '<button type="button" class="btn" data-go="card">' + (s.card + 1 < s.fresh.length ? "다음 단어" : "문제 풀기") + "</button></div></section>";
     }
@@ -109,7 +109,7 @@
       (!read && !answered ? '<button type="button" class="link hint" data-go="hint"' + (s.hint ? " hidden" : "") + ">한국 한자음 보기</button>" : "") +
       '<ol class="opts">' + q.options.map(function (o, i) {
         var c = answered ? (o === q.answer ? " ok" : o === picked ? " no" : " dim") : "";
-        return '<li><button type="button" class="opt' + c + '" data-pick="' + i + '"' + (answered ? " disabled" : "") + (read ? ' lang="ja"' : "") + '><kbd aria-hidden="true">' + (i + 1) + "</kbd><span>" + esc(o) + (read && state.settings.hangul ? ' <small lang="ko">' + K.toHangul(o) + "</small>" : "") + "</span>" + (answered && o === q.answer ? '<em>정답</em>' : answered && o === picked ? "<em>내 답</em>" : "") + "</button></li>";
+        return '<li><button type="button" class="opt' + c + '" data-pick="' + i + '"' + (answered ? " disabled" : "") + (read ? ' lang="ja"' : "") + '><kbd aria-hidden="true">' + (i + 1) + "</kbd><span>" + (answered && o === q.answer ? '<span data-mark="' + (right ? "circle" : "line") + '">' + esc(o) + "</span>" : esc(o)) + (read && state.settings.hangul ? ' <small lang="ko">' + K.toHangul(o) + "</small>" : "") + "</span>" + (answered && o === q.answer ? '<em>정답</em>' : answered && o === picked ? "<em>내 답</em>" : "") + "</button></li>";
       }).join("") + '</ol><div class="fb' + (answered ? " on" : "") + '" role="status">' + (answered ? '<p class="verdict ' + (right ? "ok" : "no") + '">' + (right ? "맞았어요" : "아쉬워요. 마지막에 한 번 더 나와요") + "</p>" + (read ? ruleLine(qw) : qw.note ? '<p class="note">' + qw.note + "</p>" : "") : "") + "</div>" +
       (answered ? '<div class="row center">' + sayBtn(qw, false, "발음 듣기") + '<button type="button" class="btn" data-go="next">' + (s.at + 1 < s.queue.length ? "다음" : "결과 보기") + "</button></div>" : "") + "</section>";
   }
@@ -318,7 +318,7 @@
   function toggle(key, label, desc) { return '<label class="set"><span><b>' + label + "</b><small>" + desc + '</small></span><input type="checkbox" role="switch" data-set="' + key + '"' + (state.settings[key] ? " checked" : "") + "></label>"; }
   function viewSettings() {
     return "<h1>설정</h1>" + toggle("hangul", "한글 발음 같이 보기", "히라가나를 아직 다 못 읽어도 시작할 수 있어요. 비슷하게 적은 것이라 실제 소리는 듣기로 확인하세요.") + toggle("furigana", "예문에 후리가나 보기", "예문의 한자 위에 읽는 법을 작게 보여 줘요.") +
-      '<section class="data"><h2>내 기록</h2><p>기록은 이 브라우저에만 있어요. 다른 기기로 옮기거나 브라우저를 지우기 전에는 파일로 받아 두세요.</p><div class="row"><button type="button" class="btn ghost" data-go="export">파일로 받기</button><button type="button" class="btn ghost" data-go="import">파일에서 불러오기</button><input type="file" id="file" accept="application/json,.json" hidden><button type="button" class="btn danger" data-go="reset">모두 지우기</button></div></section><p class="fine credit">음성: VOICEVOX Nemo · 획 자료: <a href="https://kanjivg.tagaini.net">KanjiVG</a> (<a href="https://creativecommons.org/licenses/by-sa/3.0/deed.ko">CC BY-SA 3.0</a>)</p>';
+      '<section class="data"><h2>내 기록</h2><p>기록은 이 브라우저에만 있어요. 다른 기기로 옮기거나 브라우저를 지우기 전에는 파일로 받아 두세요.</p><div class="row"><button type="button" class="btn ghost" data-go="export">파일로 받기</button><button type="button" class="btn ghost" data-go="import">파일에서 불러오기</button><input type="file" id="file" accept="application/json,.json" hidden><button type="button" class="btn danger" data-go="reset">모두 지우기</button></div></section><p class="fine credit">음성: VOICEVOX Nemo · 획 자료: <a href="https://kanjivg.tagaini.net">KanjiVG</a> (<a href="https://creativecommons.org/licenses/by-sa/3.0/deed.ko">CC BY-SA 3.0</a>) · 빨간 펜: <a href="https://github.com/rough-stuff/rough-notation">Rough Notation</a> (MIT)</p>';
   }
   function viewAbout() {
     return '<article class="about" lang="en"><h1>Kotonote</h1><p class="lead">Japanese for Korean speakers, starting from the sounds they already know.</p>' + cells(K.byId["約束"], { size: "lg" }) +
@@ -331,13 +331,25 @@
   var VIEWS = { today: viewToday, kana: viewKana, lesson: viewLesson, write: viewWrite, words: viewWords, rules: viewRules, settings: viewSettings, about: viewAbout };
   var TITLES = { today: "오늘", kana: "글자 배우기", lesson: "공부하기", write: "쓰기 연습", words: "단어장", rules: "소리 규칙", settings: "설정", about: "About" };
   function route() { var r = location.hash.slice(1); return VIEWS[r] ? r : "today"; }
+  // 선생님의 빨간 펜 (Rough Notation). 맞으면 동그라미, 틀리면 정답에 밑줄, 뜻이 다른 말에도 밑줄을 긋는다
+  var marks = [], calm = window.matchMedia("(prefers-reduced-motion: reduce)");
+  function redPen() {
+    marks.forEach(function (m) { m.remove(); }); marks = [];
+    if (!window.RoughNotation) return;
+    main.querySelectorAll("[data-mark]").forEach(function (el) {
+      var two = el.getClientRects().length > 1, round = el.dataset.mark === "circle" && !two; // 두 줄이 넘는 답은 밑줄이 더 잘 보인다
+      el.classList.toggle("two", two);
+      var m = window.RoughNotation.annotate(el, { type: round ? "circle" : "underline", color: "currentColor", strokeWidth: 2.2, padding: round ? [4, 8, 4, 8] : 0, iterations: two ? 1 : 2, multiline: true, animate: !calm.matches, animationDuration: 600 });
+      m.show(); el.nextElementSibling.setAttribute("aria-hidden", "true"); marks.push(m);
+    });
+  }
   function render(move) {
     var r = route();
     if (r === "lesson" && !state.session && !result) { location.replace("#today"); return; }
     if (r !== "lesson") result = null;
     main.innerHTML = VIEWS[r]();
     if (main.querySelector(".pads") && !dict.marks) inkChanged();
-    main.dataset.view = r;
+    main.dataset.view = r; redPen();
     document.title = TITLES[r] + " | Kotonote";
     document.querySelectorAll(".top nav a").forEach(function (a) { if (a.getAttribute("href") === "#" + r) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
     if (move) { window.scrollTo(0, 0); var h = main.querySelector("h1"); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } }

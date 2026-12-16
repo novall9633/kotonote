@@ -26,6 +26,7 @@ https://kotonote.tech
 | `js/core.js` | 날짜, 저장, 복습 간격, 퀴즈 만들기 |
 | `js/strokes.js` | 글자의 획 자료 (KanjiVG) |
 | `js/ink.js` | 손으로 쓴 글자 알아보기 |
+| `js/vendor/rough-notation.js` | 손으로 그린 동그라미와 밑줄 (Rough Notation, MIT) |
 | `js/app.js` | 화면 |
 | `css/style.css` | 모양 |
 | `audio/` | 단어(`w01`…)와 예문(`e01`…), 한 글자(`k001`…) 음성 |

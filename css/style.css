@@ -271,3 +271,8 @@ main[data-view="kana"] { max-width: 46rem; }
 .kcell [lang="ja"] { font-weight: 600; font-size: 1.75rem; }
 main[data-view="kana"] .ask [lang="ja"] { font-size: 2.2rem; font-weight: 600; line-height: 1.2; }
 main[data-view="kana"] .card .first { margin-top: .5rem; }
+
+/* 빨간 펜 */
+.rough-annotation path { stroke: var(--red); stroke-linecap: round; }
+.opt [data-mark="circle"] { margin-inline: .6rem; }
+.opt [data-mark].two { margin-inline: 0; line-height: 1.85; }
