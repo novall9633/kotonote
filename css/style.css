@@ -168,7 +168,7 @@ input[type="search"], textarea { width: 100%; border: 1.5px solid var(--grid); b
 .rule-h p { color: var(--ink-2); }
 .rule h2 { font-size: 1.25rem; }
 .final { flex: none; width: 3.4rem; height: 3.4rem; display: grid; place-items: center; border: 1.5px solid var(--grid); background: var(--sheet); font-size: 1.9rem; font-weight: 600; }
-.pairs { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: .1rem 1rem; margin-top: 1rem; }
+.pairs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(8.5rem, 47%), 1fr)); gap: .1rem 1rem; margin-top: 1rem; }
 .pairs li { display: flex; align-items: baseline; gap: .55rem; }
 .p-ko { font-weight: 600; } .p-k { font-size: 1.3rem; } .p-y { color: var(--green); font-weight: 600; font-size: 1.1rem; }
 .odd { margin-top: .9rem; font-weight: 600; color: var(--red); }
