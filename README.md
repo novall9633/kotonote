@@ -10,6 +10,7 @@ https://kotonote.tech
 - 한자 하나마다 일본어 읽기와 한국 한자음을 나란히 보여 줘요. (約束: やく·そく / 약·속)
 - 하루 다섯 단어를 배우고, 뜻과 읽기 문제를 풀어요. 틀린 문제는 마지막에 한 번 더 나와요.
 - 맞힐 때마다 1 · 3 · 7 · 14 · 30일 뒤에 다시 물어봐요.
+- 소리를 듣고 마우스나 손가락으로 받아쓰기를 해요. 히라가나나 한자로 쓰면 맞는 글자인지, 획순이 맞는지 알려 줘요.
 - 한자음 받침으로 일본어 끝소리를 짐작하는 ‘소리 규칙’을 모아 뒀어요.
 - 단어장에서 찾고, 나만의 메모를 적을 수 있어요.
 
@@ -21,6 +22,8 @@ https://kotonote.tech
 |---|---|
 | `js/words.js` | 단어 50개와 예문 |
 | `js/core.js` | 날짜, 저장, 복습 간격, 퀴즈 만들기 |
+| `js/strokes.js` | 글자의 획 자료 (KanjiVG) |
+| `js/ink.js` | 손으로 쓴 글자 알아보기 |
 | `js/app.js` | 화면 |
 | `css/style.css` | 모양 |
 | `audio/` | 단어(`w01`…)와 예문(`e01`…) 음성 |
@@ -29,6 +32,8 @@ https://kotonote.tech
 기록은 브라우저의 `localStorage`에만 저장하고 서버로 보내지 않아요. 글꼴은 Google Fonts에서 불러와요.
 
 ## 알아 둘 점
+
+획 자료 `js/strokes.js`는 [KanjiVG](https://kanjivg.tagaini.net)(© Ulrich Apel)에서 필요한 글자만 골라 만들었고, 원본과 같은 [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)을 따라요.
 
 음성은 [VOICEVOX Nemo](https://voicevox.hiroshiba.jp/nemo/)로 만들어요. (음성: VOICEVOX Nemo) 파일이 없으면 기기의 일본어 음성으로 읽어요.
 

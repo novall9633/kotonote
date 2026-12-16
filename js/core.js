@@ -18,7 +18,7 @@
   function addDays(key, n) { var p = key.split("-"); return dayKey(new Date(+p[0], +p[1] - 1, +p[2] + n)); }
 
   /* ---------- 저장 ---------- */
-  function blank() { return { words: {}, days: {}, memo: {}, settings: { furigana: true, hangul: false }, session: null }; }
+  function blank() { return { words: {}, days: {}, memo: {}, settings: { furigana: true, hangul: false, writeKanji: false, writeAll: false }, session: null }; }
   // 저장된 값이나 불러온 파일을 그대로 믿지 않고, 아는 모양만 골라 담는다
   function clean(raw) {
     var s = blank(), isDay = function (v) { return typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v); };
@@ -33,7 +33,7 @@
       var d = raw.days[k];
       if (isDay(k) && d) s.days[k] = { fresh: d.fresh | 0, review: d.review | 0, ok: d.ok | 0, total: d.total | 0 };
     });
-    if (raw.settings) { s.settings.furigana = raw.settings.furigana !== false; s.settings.hangul = raw.settings.hangul === true; }
+    if (raw.settings) { s.settings.furigana = raw.settings.furigana !== false; s.settings.hangul = raw.settings.hangul === true; s.settings.writeKanji = raw.settings.writeKanji === true; s.settings.writeAll = raw.settings.writeAll === true; }
     var q = raw.session;
     if (q && q.day === today() && Array.isArray(q.queue) && Array.isArray(q.fresh) && Array.isArray(q.review) && q.marks &&
         q.fresh.concat(q.review).every(function (id) { return byId[id]; }) &&
@@ -194,6 +194,6 @@
     sets: window.KN_SETS, words: words, byId: byId, GAPS: GAPS, MAX_REVIEW: MAX_REVIEW,
     today: today, addDays: addDays, load: load, save: save, clean: clean, blank: blank,
     nextSet: nextSet, dueWords: dueWords, streak: streak, lookalikes: lookalikes, vowelSwaps: vowelSwaps, question: question,
-    newSession: newSession, answer: answer, finish: finish, finalOf: finalOf, follows: follows, soundPairs: soundPairs, toHangul: toHangul
+    newSession: newSession, shuffle: shuffle, answer: answer, finish: finish, finalOf: finalOf, follows: follows, soundPairs: soundPairs, toHangul: toHangul
   };
 })();
