@@ -7,7 +7,7 @@
 
   var words = [];
   window.KN_SETS.forEach(function (s, i) {
-    s.words.forEach(function (w) { w.set = i; w.kana = w.parts.map(function (p) { return p[1]; }).join(""); w.sino = w.parts.map(function (p) { return p[2]; }).join(""); words.push(w); w.n = ("0" + words.length).slice(-2); });
+    s.words.forEach(function (w) { w.set = i; w.kana = w.parts.map(function (p) { return p[1]; }).join(""); w.sino = w.parts.map(function (p) { return p[2]; }).join(""); words.push(w); w.n = (words.length < 10 ? "0" : "") + words.length; });
   });
   var byId = {};
   words.forEach(function (w) { byId[w.id] = w; });
