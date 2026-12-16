@@ -3,10 +3,9 @@ global.window = {};
 require("../js/words.js");
 require("../js/kana.js");
 const out = [];
-let n = 0;
 for (const set of window.KN_SETS) for (const w of set.words) {
-  const num = String(++n).padStart(2, "0");
-  out.push({ file: "w" + num, text: w.parts.map(p => p[0]).join(""), want: w.parts.map(p => p[1]).join("") });
+  const num = w.n, tail = w.tail || "";
+  out.push({ file: "w" + num, text: w.id, want: w.parts.map(p => p[1]).join("") + tail });
   out.push({ file: "e" + num, text: w.ex.replace(/\[[ぁ-ん]+\]/g, ""), want: w.ex.replace(/[一-龯々]+\[([ぁ-ん]+)\]/g, "$1") });
 }
 // 한 글자 소리. は를 ‘와’로 읽는 일이 없게 가타카나로 읽히고, 글자까지 똑같은지 본다

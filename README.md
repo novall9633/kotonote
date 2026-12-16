@@ -21,7 +21,7 @@ https://kotonote.tech
 
 | 파일 | 하는 일 |
 |---|---|
-| `js/words.js` | 단어 100개와 예문 |
+| `js/words.js` | 단어 130개(기본 동사 30개 포함)와 예문 |
 | `js/kana.js` | 히라가나·가타카나, 유래한 한자, 헷갈리는 점 |
 | `js/core.js` | 날짜, 저장, 복습 간격, 퀴즈 만들기 |
 | `js/strokes.js` | 글자의 획 자료 (KanjiVG) |

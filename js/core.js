@@ -7,7 +7,7 @@
 
   var words = [];
   window.KN_SETS.forEach(function (s, i) {
-    s.words.forEach(function (w) { w.set = i; w.kana = w.parts.map(function (p) { return p[1]; }).join(""); w.sino = w.parts.map(function (p) { return p[2]; }).join(""); words.push(w); w.n = (words.length < 10 ? "0" : "") + words.length; });
+    s.words.forEach(function (w) { w.set = i; w.stem = w.parts.map(function (p) { return p[1]; }).join(""); w.kana = w.stem + (w.tail || ""); w.sino = w.parts.map(function (p) { return p[2]; }).join(""); words.push(w); });
   });
   var byId = {};
   words.forEach(function (w) { byId[w.id] = w; });
@@ -99,17 +99,31 @@
     for (var i = 0; i < kana.length; i++) if (VOWEL[kana[i]] && !(kana[i + 1] && /[ゃゅょ]/.test(kana[i + 1]))) out.push(kana.slice(0, i) + VOWEL[kana[i]] + kana.slice(i + 1));
     return out;
   }
+  // 동사의 한자가 들어 있는 다른 단어. 食べる → 食堂(しょく)
+  function peer(w) {
+    var k = w.parts[0][0], list = words.filter(function (x) { return !x.tail && x.parts.some(function (p) { return p[0] === k; }); });
+    var x = list.filter(function (y) { return !y.note; })[0] || list[0];
+    return x ? { word: x, on: x.parts.filter(function (p) { return p[0] === k; })[0][1] } : null;
+  }
   function question(w, type) {
-    var answer, others;
-    if (type === "reading") {
+    var answer, others, verb = !!w.tail, pool = words.filter(function (x) { return !!x.tail === verb; });
+    function more(list) { shuffle(list).forEach(function (x) { if (others.length < 3 && x !== answer && others.indexOf(x) < 0) others.push(x); }); }
+    if (type === "reading" && verb) {
+      // 뒤에 붙는 글자는 화면에 보이므로 앞소리만 바꾼다. 한자음으로 읽은 것을 먼저 넣는다
+      var pal = peer(w), end = function (s) { return s + w.tail; };
+      answer = w.kana;
+      others = pal ? [end(pal.on)] : [];
+      more(lookalikes(w.stem).concat(vowelSwaps(w.stem)).map(end));
+      more(pool.filter(function (x) { return x.stem.length === w.stem.length; }).map(function (x) { return end(x.stem); }));
+    } else if (type === "reading") {
       answer = w.kana;
       others = shuffle(lookalikes(answer)).slice(0, 3);
       shuffle(vowelSwaps(answer)).forEach(function (x) { if (others.length < 3 && x !== answer && others.indexOf(x) < 0) others.push(x); });
-      shuffle(words).forEach(function (x) { if (others.length < 3 && x.kana !== answer && others.indexOf(x.kana) < 0) others.push(x.kana); });
+      more(pool.map(function (x) { return x.kana; }));
     } else {
       answer = w.ko;
       others = w.trap ? [w.trap] : [];
-      shuffle(words).forEach(function (x) { if (others.length < 3 && x.ko !== answer && others.indexOf(x.ko) < 0) others.push(x.ko); });
+      more(pool.map(function (x) { return x.ko; }));
     }
     return { id: w.id, type: type, answer: answer, options: shuffle([answer].concat(others)), again: false };
   }
@@ -162,6 +176,7 @@
   function soundPairs() {
     var seen = {}, out = {};
     words.forEach(function (w) {
+      if (w.tail) return; // 동사는 한자음이 아니라 일본 고유의 소리로 읽는다
       w.parts.forEach(function (p) {
         var f = finalOf(p[2]), k = p[0] + p[1];
         if (!f || seen[k]) return;
@@ -193,7 +208,14 @@
     return out;
   }
 
+  // 동사는 앞소리와 뒤에 붙는 글자를 따로 적는다. 迷う는 ‘마요-’가 아니라 ‘마요우’
+  function hangulOf(w, kana) {
+    kana = kana || w.kana;
+    return w.tail ? toHangul(kana.slice(0, -w.tail.length)) + toHangul(w.tail) : toHangul(kana);
+  }
+
   window.KN = {
+    peer: peer, hangulOf: hangulOf,
     sets: window.KN_SETS, words: words, byId: byId, GAPS: GAPS, MAX_REVIEW: MAX_REVIEW,
     today: today, addDays: addDays, load: load, save: save, clean: clean, blank: blank,
     nextSet: nextSet, dueWords: dueWords, streak: streak, lookalikes: lookalikes, vowelSwaps: vowelSwaps, question: question,

@@ -17,9 +17,16 @@
     o = o || {};
     return '<div class="gk ' + (o.size || "") + '">' + w.parts.map(function (p) {
       return '<span class="gk-c"><span class="gk-y" lang="ja">' + (o.hideKana ? "&nbsp;" : p[1]) + '</span><span class="gk-k" lang="ja">' + p[0] + '</span><span class="gk-h">' + (o.hideKo ? "&nbsp;" : p[2]) + "</span></span>";
-    }).join("") + "</div>";
+    }).join("") + (w.tail ? '<span class="gk-o" lang="ja">' + w.tail + "</span>" : "") + "</div>";
   }
-  function hangul(w) { return state.settings.hangul ? '<p class="hangul">한글로 쓰면 <b>' + K.toHangul(w.kana) + "</b></p>" : ""; }
+  function hangul(w) { return state.settings.hangul ? '<p class="hangul">한글로 쓰면 <b>' + K.hangulOf(w) + "</b></p>" : ""; }
+  // 단어 아래에 붙는 설명. 동사는 한국 훈과, 같은 한자를 한자음으로 읽는 단어를 나란히 보여 준다
+  function note(w) {
+    if (!w.tail) return w.note ? '<p class="note">' + w.note + "</p>" : "";
+    var p = w.parts[0], pal = K.peer(w);
+    return '<p class="note"><b>' + w.hun + " " + p[2] + '</b> <span lang="ja">' + p[0] + "</span>: " + (pal ? '<span lang="ja">' + pal.word.id + "</span>" + (pal.word.note ? "" : "(" + pal.word.sino + ")") + '에서는 <span lang="ja">' + pal.on + "</span>, " : "") + '<span lang="ja">' + w.id + '</span>에서는 <span lang="ja">' + p[1] + "</span>로 읽어요." + (w.note ? "<br>" + w.note : "") + "</p>";
+  }
+  function polite(w) { return w.masu ? '<p class="polite">공손하게 말하면 <span lang="ja">' + ruby(w.masu) + "</span></p>" : ""; }
   function dateText(key) { var p = key.split("-"); return +p[1] + "월 " + +p[2] + "일"; }
 
   /* ---------- 소리 ---------- */
@@ -98,7 +105,7 @@
     if (s.card < s.fresh.length) {
       var w = K.byId[s.fresh[s.card]];
       return bar(s.card, total, "공부한 정도") + '<section class="card"><h1 class="sr">새 단어 ' + (s.card + 1) + ": " + w.ko + "</h1>" + cells(w, { size: "lg" }) +
-        '<p class="mean">' + (w.trap ? '<span data-mark="line">' + w.ko + "</span>" : w.ko) + "</p>" + hangul(w) + '<div class="row center">' + sayBtn(w, false, w.ko + " 발음 듣기") + "</div>" + (w.note ? '<p class="note">' + w.note + "</p>" : ruleLine(w)) +
+        '<p class="mean">' + (w.trap ? '<span data-mark="line">' + w.ko + "</span>" : w.ko) + "</p>" + hangul(w) + '<div class="row center">' + sayBtn(w, false, w.ko + " 발음 듣기") + "</div>" + polite(w) + (note(w) || ruleLine(w)) +
         '<div class="ex"><p lang="ja">' + ruby(w.ex) + "</p><p>" + w.exKo + "</p>" + sayBtn(w, true, "예문 듣기") + '</div><div class="row center">' + (s.card ? '<button type="button" class="btn ghost" data-go="back">이전</button>' : "") +
         '<button type="button" class="btn" data-go="card">' + (s.card + 1 < s.fresh.length ? "다음 단어" : "문제 풀기") + "</button></div></section>";
     }
@@ -109,8 +116,8 @@
       (!read && !answered ? '<button type="button" class="link hint" data-go="hint"' + (s.hint ? " hidden" : "") + ">한국 한자음 보기</button>" : "") +
       '<ol class="opts">' + q.options.map(function (o, i) {
         var c = answered ? (o === q.answer ? " ok" : o === picked ? " no" : " dim") : "";
-        return '<li><button type="button" class="opt' + c + '" data-pick="' + i + '"' + (answered ? " disabled" : "") + (read ? ' lang="ja"' : "") + '><kbd aria-hidden="true">' + (i + 1) + "</kbd><span>" + (answered && o === q.answer ? '<span data-mark="' + (right ? "circle" : "line") + '">' + esc(o) + "</span>" : esc(o)) + (read && state.settings.hangul ? ' <small lang="ko">' + K.toHangul(o) + "</small>" : "") + "</span>" + (answered && o === q.answer ? '<em>정답</em>' : answered && o === picked ? "<em>내 답</em>" : "") + "</button></li>";
-      }).join("") + '</ol><div class="fb' + (answered ? " on" : "") + '" role="status">' + (answered ? '<p class="verdict ' + (right ? "ok" : "no") + '">' + (right ? "맞았어요" : "아쉬워요. 마지막에 한 번 더 나와요") + "</p>" + (read ? ruleLine(qw) : qw.note ? '<p class="note">' + qw.note + "</p>" : "") : "") + "</div>" +
+        return '<li><button type="button" class="opt' + c + '" data-pick="' + i + '"' + (answered ? " disabled" : "") + (read ? ' lang="ja"' : "") + '><kbd aria-hidden="true">' + (i + 1) + "</kbd><span>" + (answered && o === q.answer ? '<span data-mark="' + (right ? "circle" : "line") + '">' + esc(o) + "</span>" : esc(o)) + (read && state.settings.hangul ? ' <small lang="ko">' + K.hangulOf(qw, o) + "</small>" : "") + "</span>" + (answered && o === q.answer ? '<em>정답</em>' : answered && o === picked ? "<em>내 답</em>" : "") + "</button></li>";
+      }).join("") + '</ol><div class="fb' + (answered ? " on" : "") + '" role="status">' + (answered ? '<p class="verdict ' + (right ? "ok" : "no") + '">' + (right ? "맞았어요" : "아쉬워요. 마지막에 한 번 더 나와요") + "</p>" + (read && !qw.tail ? ruleLine(qw) : note(qw)) : "") + "</div>" +
       (answered ? '<div class="row center">' + sayBtn(qw, false, "발음 듣기") + '<button type="button" class="btn" data-go="next">' + (s.at + 1 < s.queue.length ? "다음" : "결과 보기") + "</button></div>" : "") + "</section>";
   }
   function viewResult() {
@@ -141,7 +148,7 @@
   function newWord() {
     var w = item(dict.ids[dict.at]);
     dict.kanji = !dict.k && state.settings.writeKanji;
-    dict.chars = dict.kanji ? w.parts.map(function (p) { return p[0]; }) : w.kana.split("");
+    dict.chars = (dict.kanji ? w.id : w.kana).split("");
     dict.ink = dict.chars.map(function () { return []; });
     dict.hist = []; dict.marks = null; dict.hint = dict.gave = false; dict.trace = dict.k ? dict.at < dict.show : dict.guided; dict.first = null;
   }
@@ -283,16 +290,17 @@
       var r = state.words[w.id];
       if (filter === "learned" && !r) return false;
       if (filter === "missed" && !(r && r.miss)) return false;
+      if (filter === "verb" && !w.tail) return false;
       if (filter === "memo" && !state.memo[w.id]) return false;
-      return !q || [w.id, w.kana, w.ko, w.sino, K.toHangul(w.kana), state.memo[w.id] || ""].join(" ").toLowerCase().indexOf(q) >= 0;
+      return !q || [w.id, w.kana, w.ko, w.sino, K.hangulOf(w), state.memo[w.id] || ""].join(" ").toLowerCase().indexOf(q) >= 0;
     });
     if (!list.length) return '<p class="empty">' + (q ? "‘" + esc(term.trim()) + "’에 맞는 단어가 없어요. 한자, 히라가나, 한국어 뜻으로 찾아보세요." : filter === "missed" ? "틀린 단어가 없어요." : filter === "memo" ? "아직 메모가 없어요. 단어를 펼치면 나만의 외우는 방법을 적을 수 있어요." : "아직 배운 단어가 없어요. 오늘 화면에서 첫 다섯 단어를 시작해 보세요.") + "</p>";
     return '<p class="found">' + list.length + "개</p>" + list.map(function (w) {
-      return '<details class="w"><summary><span class="w-k" lang="ja">' + w.id + '</span><span class="w-y" lang="ja">' + w.kana + '</span><span class="w-m">' + w.ko + '</span><span class="w-s">' + wordState(w) + "</span></summary><div class=\"w-in\">" + cells(w) + "<div>" + hangul(w) + (w.note ? '<p class="note">' + w.note + "</p>" : "") + '<div class="ex"><p lang="ja">' + ruby(w.ex) + "</p><p>" + w.exKo + '</p></div><div class="row">' + sayBtn(w, false, w.ko + " 발음 듣기") + sayBtn(w, true, "예문 듣기").replace("듣기</button>", "예문 듣기</button>") + '<button type="button" class="say" data-go="wone" data-id="' + w.id + '">써 보기</button></div><label class="memo">나만의 메모<textarea rows="2" maxlength="300" data-memo="' + w.id + '" placeholder="외우는 방법을 적어 보세요">' + esc(state.memo[w.id] || "") + "</textarea></label></div></div></details>";
+      return '<details class="w"><summary><span class="w-k" lang="ja">' + w.id + '</span><span class="w-y" lang="ja">' + w.kana + '</span><span class="w-m">' + w.ko + '</span><span class="w-s">' + wordState(w) + "</span></summary><div class=\"w-in\">" + cells(w) + "<div>" + hangul(w) + polite(w) + note(w) + '<div class="ex"><p lang="ja">' + ruby(w.ex) + "</p><p>" + w.exKo + '</p></div><div class="row">' + sayBtn(w, false, w.ko + " 발음 듣기") + sayBtn(w, true, "예문 듣기").replace("듣기</button>", "예문 듣기</button>") + '<button type="button" class="say" data-go="wone" data-id="' + w.id + '">써 보기</button></div><label class="memo">나만의 메모<textarea rows="2" maxlength="300" data-memo="' + w.id + '" placeholder="외우는 방법을 적어 보세요">' + esc(state.memo[w.id] || "") + "</textarea></label></div></div></details>";
     }).join("");
   }
   function viewWords() {
-    var tabs = [["all", "전체"], ["learned", "배운 단어"], ["missed", "틀린 단어"], ["memo", "메모한 단어"]];
+    var tabs = [["all", "전체"], ["learned", "배운 단어"], ["missed", "틀린 단어"], ["verb", "동사"], ["memo", "메모한 단어"]];
     return '<h1>단어장</h1><div class="tools"><label class="sr" for="q">단어 찾기</label><input id="q" type="search" placeholder="한자, 히라가나, 뜻으로 찾기" value="' + esc(term) + '"><div class="chips" role="group" aria-label="보기">' + tabs.map(function (t) { return '<button type="button" data-filter="' + t[0] + '" aria-pressed="' + (filter === t[0]) + '">' + t[1] + "</button>"; }).join("") + '</div></div><div id="list">' + wordList() + "</div>";
   }
 
@@ -323,7 +331,7 @@
   function viewAbout() {
     return '<article class="about" lang="en"><h1>Kotonote</h1><p class="lead">Japanese for Korean speakers, starting from the sounds they already know.</p>' + cells(K.byId["約束"], { size: "lg" }) +
       "<p>Korean and Japanese share thousands of words written with the same Chinese characters. A Korean speaker already says <b>yaksok</b> for “promise”. In Japanese it is <b>yakusoku</b>. A course made for everyone can’t use that head start.</p><p>Kotonote lines the two readings up, character by character, and teaches the sound rules between them. Learners study five words a day, answer a short quiz, and see each word again after 1, 3, 7, 14 and 30 days.</p>" +
-      "<h2>What works today</h2><ul><li>" + K.words.length + " words in " + K.sets.length + " daily sets, each with an example sentence</li><li>Meaning and reading quizzes. Wrong readings are built from typical mistakes, such as dropped long vowels</li><li>Spaced review, streaks, a searchable word list and personal notes</li><li>Kana lessons: hiragana and katakana row by row. Hear each one, trace it, then write it from memory. Each basic letter shows the Chinese character it grew from</li><li>Writing: trace over each character in stroke order, or take dictation by ear. Use a mouse or finger, in hiragana or kanji</li><li>Sound rules with examples and exceptions</li><li>No sign-up. Progress stays in the learner’s browser</li></ul>" +
+      "<h2>What works today</h2><ul><li>" + K.words.length + " words in " + K.sets.length + " daily sets, each with an example sentence</li><li>30 everyday verbs. Each one links the native Japanese reading to the meaning Korean speakers already attach to the character</li><li>Meaning and reading quizzes. Wrong readings are built from typical mistakes, such as dropped long vowels</li><li>Spaced review, streaks, a searchable word list and personal notes</li><li>Kana lessons: hiragana and katakana row by row. Hear each one, trace it, then write it from memory. Each basic letter shows the Chinese character it grew from</li><li>Writing: trace over each character in stroke order, or take dictation by ear. Use a mouse or finger, in hiragana or kanji</li><li>Sound rules with examples and exceptions</li><li>No sign-up. Progress stays in the learner’s browser</li></ul>" +
       '<p>The interface is in Korean because the learners are Korean speakers. This is an early version, built by one person with AI coding tools. Voice: VOICEVOX Nemo. Stroke data: <a href="https://kanjivg.tagaini.net">KanjiVG</a>, <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>.</p><a class="btn" href="#today">Try today’s words</a></article>';
   }
 
