@@ -282,3 +282,5 @@ main[data-view="kana"] .card .first { margin-top: .5rem; }
 .polite { color: var(--ink-2); margin-top: .9rem; }
 .polite [lang="ja"] { color: var(--ink); font-size: 1.3rem; line-height: 1.9; }
 .note [lang="ja"] { font-size: 1.12em; }
+.gk-o { translate: 0 -.18rem; }
+.preview .gk-o { translate: 0 -.65rem; }
