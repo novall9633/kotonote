@@ -3,9 +3,9 @@
 (function () {
   "use strict";
   var DATA = window.KN_STROKES, N = 14, cache = {};
-  var SMALL = { "っ": "つ", "ゃ": "や", "ゅ": "ゆ", "ょ": "よ" };
-  var KANA = Object.keys(DATA).filter(function (c) { return /[ぁ-ん]/.test(c) && !SMALL[c]; });
-  var KANJI = Object.keys(DATA).filter(function (c) { return !/[ぁ-ん]/.test(c); });
+  var SMALL = { "っ": "つ", "ゃ": "や", "ゅ": "ゆ", "ょ": "よ", "ッ": "ツ", "ャ": "ヤ", "ュ": "ユ", "ョ": "ヨ" };
+  function of(re) { return Object.keys(DATA).filter(function (c) { return re.test(c) && !SMALL[c]; }); }
+  var KANA = of(/[ぁ-ん]/), KATA = of(/[ァ-ヶ]/), KANJI = of(/[^ぁ-んァ-ヶ]/);
 
   function length(p) { var s = 0; for (var i = 1; i < p.length; i++) s += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); return s; }
   function resample(p, n) {
@@ -76,7 +76,7 @@
   // 판정: ok 이면 맞음. why 는 empty(빈칸) · small(작게 써야 함) · big(크게 써야 함) · other(다른 글자로 보임) · unclear(알아보기 어려움)
   function judge(strokes, target) {
     if (!strokes.length) return { ok: false, why: "empty" };
-    var big = SMALL[target] || target, list = rank(strokes, /[ぁ-ん]/.test(big) ? KANA : KANJI), best = list[0];
+    var big = SMALL[target] || target, list = rank(strokes, /[ぁ-ん]/.test(big) ? KANA : /[ァ-ヶ]/.test(big) ? KATA : KANJI), best = list[0];
     var mine = list.filter(function (x) { return x[0] === big; })[0][1];
     if (best[0] !== big && mine > best[1] * 1.08 + .004 && best[1] < .16) return { ok: false, why: "other", looks: best[0] };
     if (mine > .2 || best[1] > .24) return { ok: false, why: "unclear" };
@@ -89,5 +89,5 @@
     else { var r = match(shape(strokes), m); if (r.order.some(function (j, i) { return j !== i; })) tip = "order"; else if (r.back) tip = "back"; }
     return { ok: true, tip: tip, need: k };
   }
-  window.KN_INK = { judge: judge, rank: rank, model: model, KANA: KANA, KANJI: KANJI, SMALL: SMALL, has: function (c) { return !!DATA[c]; }, paths: function (c) { return DATA[c]; } };
+  window.KN_INK = { judge: judge, rank: rank, model: model, KANA: KANA, KATA: KATA, KANJI: KANJI, SMALL: SMALL, has: function (c) { return !!DATA[c]; }, paths: function (c) { return DATA[c]; } };
 })();

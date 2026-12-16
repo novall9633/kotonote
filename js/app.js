@@ -40,7 +40,7 @@
     synth.cancel(); synth.speak(u);
   }
   if (synth) synth.getVoices();
-  function sayBtn(w, ex, label) { return '<button type="button" class="say" data-file="' + (ex ? "e" : "w") + w.n + '" data-say="' + esc(ex ? plain(w.ex) : w.kana) + '" aria-label="' + esc(label) + '"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 8v4h3l4 3.500v-11L6 8z"/><path d="M13 7.300a4 4 0 0 1 0 5.400M15.300 5a7.200 7.200 0 0 1 0 10"/></svg>듣기</button>'; }
+  function sayBtn(w, ex, label) { return '<button type="button" class="say" data-file="' + (w.file || (ex ? "e" : "w") + w.n) + '" data-say="' + esc(ex ? plain(w.ex) : w.kana) + '" aria-label="' + esc(label) + '"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 8v4h3l4 3.500v-11L6 8z"/><path d="M13 7.300a4 4 0 0 1 0 5.400M15.300 5a7.200 7.200 0 0 1 0 10"/></svg>듣기</button>'; }
 
   /* ---------- 하나마루: 일본 선생님이 잘한 숙제에 그려 주는 꽃 동그라미 ---------- */
   function hanamaru() {
@@ -69,6 +69,7 @@
     } else if (!learned) {
       h = "한자음을 알면,<br>일본어가 들려요"; sub = "약속은 ‘야쿠소쿠’, 준비는 똑같이 ‘준비’. 이미 아는 소리에서 시작해 하루 다섯 단어씩 익혀요.";
       btn = '<button type="button" class="btn" data-go="new">첫 다섯 단어 시작하기</button>';
+      extra = '<a class="btn ghost" href="#kana">글자부터 배우기</a>';
     } else if (!done) {
       h = left.length ? "오늘의 " + ["", "한", "두", "세", "네", "다섯"][left.length] + " 단어" : due ? "복습할 시간이에요" : "모든 단어를 배웠어요";
       sub = left.length ? "‘" + K.sets[i].title + "’" + (due ? ", 복습 " + Math.min(due, K.MAX_REVIEW) + "개" : "") : due ? "단어 " + due + "개가 기다리고 있어요." : "오늘은 복습할 단어가 없어요. 단어장에서 천천히 다시 읽어 보세요.";
@@ -120,7 +121,8 @@
   }
 
   /* ---------- 받아쓰기: 듣고 칸에 마우스나 손가락으로 쓴다 ---------- */
-  var I = window.KN_INK, dict = null, live = null;
+  var I = window.KN_INK, A = window.KN_KANA, dict = null, live = null;
+  function item(id) { return K.byId[id] || A.byId[id]; }
   var LOOK = { empty: "비어 있어요", small: "더 작게 써요", big: "더 크게 써요", unclear: "알아보기 어려워요" };
   var TIP = { order: "획순이 달라요", back: "획 방향이 달라요" };
   function startWrite(ids, trace) {
@@ -130,14 +132,20 @@
     if (route() === "write") render(true); else location.hash = "#write";
     playWord();
   }
+  // 글자 배우기: 한 줄을 차례로 따라 쓴 다음, 순서를 섞어 소리만 듣고 쓴다
+  function startKana(ids) {
+    dict = { k: true, set: ids, ids: ids.concat(K.shuffle(ids)), show: ids.length, at: 0, missed: [], done: false };
+    newWord(); render(true); enter();
+  }
+  function enter() { playWord(); if (dict.k && dict.trace) playOrder(); }
   function newWord() {
-    var w = K.byId[dict.ids[dict.at]];
-    dict.kanji = state.settings.writeKanji;
+    var w = item(dict.ids[dict.at]);
+    dict.kanji = !dict.k && state.settings.writeKanji;
     dict.chars = dict.kanji ? w.parts.map(function (p) { return p[0]; }) : w.kana.split("");
     dict.ink = dict.chars.map(function () { return []; });
-    dict.hist = []; dict.marks = null; dict.hint = dict.gave = false; dict.trace = dict.guided; dict.first = null;
+    dict.hist = []; dict.marks = null; dict.hint = dict.gave = false; dict.trace = dict.k ? dict.at < dict.show : dict.guided; dict.first = null;
   }
-  function playWord() { var w = K.byId[dict.ids[dict.at]]; play("w" + w.n, w.kana); }
+  function playWord() { var w = item(dict.ids[dict.at]); play(w.file || "w" + w.n, w.kana); }
   function line(s) { return "M" + s.map(function (p) { return p[0].toFixed(1) + " " + p[1].toFixed(1); }).join("L"); }
   function pad(c, i) {
     var m = dict.marks && dict.marks[i], msg = "&nbsp;", mute = m && dict.gave && m.why === "empty";
@@ -155,15 +163,23 @@
     dot.style.display = start ? "" : "none";
     if (start) { dot.setAttribute("cx", start[0][0]); dot.setAttribute("cy", start[0][1]); }
   }
-  function viewWrite() {
-    if (!dict) return writeSetup();
-    if (dict.done) return writeResult();
-    var w = K.byId[dict.ids[dict.at]], n = dict.chars.length, marks = dict.marks, all = marks && marks.every(function (m) { return m.ok; });
+  // 소리가 같은 글자(お·を, じ·ぢ, ず·づ)는 듣기만으로 가를 수 없어서 어느 쪽인지 알려 준다
+  function whichOne(w) {
+    if (!w.twin || (!/[をぢづ]/.test(w.hira) && dict.set.every(function (id) { return A.byId[id].row === w.row; }))) return "";
+    return '<p class="mean-s">' + (w.hira === "を" ? "‘~을, ~를’ 자리에 쓰는 글자예요" : rowName(A.rows[w.row]) + "의 ‘" + K.toHangul(w.id) + "’예요") + "</p>";
+  }
+  function origin(w) {
+    return (w.from ? '<p class="from">한자 <span lang="ja">' + w.from[0] + "</span>(" + w.from[1] + ")에서 온 글자예요" + (w.id === "ツ" ? ". 다른 설도 있어요" : "") + "</p>" : "") + (w.tip ? '<p class="from">' + w.tip + "</p>" : "");
+  }
+  function viewWrite() { return dict && !dict.k ? writing() : writeSetup(); }
+  function writing() {
+    if (dict.done) return dict.k ? kanaResult() : writeResult();
+    var w = item(dict.ids[dict.at]), k = dict.k, n = dict.chars.length, marks = dict.marks, all = marks && marks.every(function (m) { return m.ok; });
     var phone = n === 4 ? 2 : Math.min(n, 3), wide = Math.min(n, 4);
-    return bar(dict.at, dict.ids.length, "받아쓰기 한 정도").replace('data-go="pause"', 'data-go="wquit"') +
-      '<section class="card write"><h1 class="ask">' + (marks || dict.trace ? '<span lang="ja">' + w.id + " " + w.kana + "</span> · " + w.ko : "듣고 " + (dict.kanji ? "한자로" : "히라가나로") + " 써 보세요") + "</h1>" +
-      '<div class="row center first">' + sayBtn(w, false, "단어 듣기") + (marks || dict.trace ? "" : dict.kanji || dict.hint ? '<p class="mean-s">뜻: <b>' + w.ko + "</b></p>" : '<button type="button" class="link" data-go="whint">뜻 보기</button>') + "</div>" +
-      '<ol class="pads" style="--p:' + phone + ";--w:" + wide + '">' + dict.chars.map(pad).join("") + "</ol>" +
+    return bar(dict.at, dict.ids.length, "쓰기 한 정도").replace('data-go="pause"', 'data-go="wquit"') +
+      '<section class="card write"><h1 class="ask">' + (marks || dict.trace ? '<span lang="ja">' + w.id + (k ? "" : " " + w.kana) + "</span> · " + (k ? K.toHangul(w.id) : w.ko) : "듣고 " + (dict.kanji ? "한자로" : w.kata ? "가타카나로" : "히라가나로") + " 써 보세요") + "</h1>" + (k ? marks || dict.trace ? origin(w) : whichOne(w) : "") +
+      '<div class="row center first">' + sayBtn(w, false, k ? "소리 듣기" : "단어 듣기") + (marks || dict.trace ? "" : dict.kanji || dict.hint ? '<p class="mean-s">' + (k ? "소리: <b>" + K.toHangul(w.id) : "뜻: <b>" + w.ko) + "</b></p>" : '<button type="button" class="link" data-go="whint">' + (k ? "한글로 보기" : "뜻 보기") + "</button>") + "</div>" +
+      '<ol class="pads' + (n === 1 ? " one" : "") + '" style="--p:' + phone + ";--w:" + wide + '">' + dict.chars.map(pad).join("") + "</ol>" +
       '<div class="fb" role="status">' + (marks ? '<p class="verdict ' + (all || dict.gave ? "ok" : "no") + '">' + (all ? "맞았어요" : dict.gave ? "이렇게 써요" : "초록색 글자와 견주어 보세요") + "</p>" : dict.trace ? '<p class="tip">점에서 시작해 초록색 획부터 차례로 따라 쓰세요.</p>' : "") + "</div>" +
       (marks ? '<div class="row center"><button type="button" class="btn ghost" data-go="worder">획순 보기</button>' + (all ? "" : '<button type="button" class="btn ghost" data-go="wretry">' + (dict.gave ? "직접 써 보기" : "틀린 칸 다시 쓰기") + "</button>") + '<button type="button" class="btn" data-go="wnext">' + (dict.at + 1 < dict.ids.length ? "다음" : "결과 보기") + "</button></div>" + (all || !marks.some(function (m) { return !m.ok && m.why !== "empty"; }) ? "" : '<button type="button" class="link" data-go="wfine">맞게 썼는데 잘못 봤어요</button>')
         : '<div class="row center"><button type="button" class="btn ghost" data-go="wundo" data-ink disabled>한 획 지우기</button><button type="button" class="btn ghost" data-go="wclear" data-ink disabled>모두 지우기</button><button type="button" class="btn" data-go="wcheck" data-ink disabled>확인하기</button></div>' + (dict.trace ? '<button type="button" class="link" data-go="worder">획순 보기</button>' : '<button type="button" class="link" data-go="wpeek">글자 보면서 쓰기</button><button type="button" class="link" data-go="wgive">모르겠어요, 답 보기</button>')) + "</section>";
@@ -183,6 +199,36 @@
       (miss.length ? '<h2>다시 써 볼 단어</h2><ul class="missed">' + miss.map(function (id) { var w = K.byId[id]; return "<li>" + cells(w, { size: "sm" }) + "<span>" + w.ko + "</span></li>"; }).join("") + "</ul>" : "") +
       '<div class="row center">' + (dict.guided ? '<button type="button" class="btn" data-go="wblind">이번엔 안 보고 쓰기</button>' : miss.length ? '<button type="button" class="btn" data-go="wagain">틀린 단어 다시 쓰기</button>' : '<button type="button" class="btn" data-go="wstart">다른 단어 쓰기</button>') + '<button type="button" class="btn ghost" data-go="wquit">마치기</button></div></section>';
   }
+
+  /* ---------- 글자 배우기 ---------- */
+  var GROUPS = [["base", "기본 글자"], ["dots", "점이나 동그라미가 붙는 글자"], ["small", "작은 글자가 붙는 소리"]];
+  function rowName(r) { return '<span lang="ja">' + r.ids[0] + "</span>줄"; }
+  function nextRow() { return A.rows.filter(function (r) { return r.kata === state.settings.kata && r.ids.some(function (id) { return state.kana[id] === undefined; }); })[0]; }
+  function rowBtn(r, cls) { return '<button type="button" class="' + cls + '" data-go="krow" data-i="' + A.rows.indexOf(r) + '">' + rowName(r) + " 배우기</button>"; }
+  function weakKana() { return A.list.filter(function (k) { return k.kata === state.settings.kata && state.kana[k.id] === 0; }).map(function (k) { return k.id; }); }
+  function viewKana() {
+    if (dict && dict.k) return writing();
+    var kata = state.settings.kata, next = nextRow(), weak = weakKana().length;
+    return '<h1>글자 배우기</h1><p class="lead">한 줄씩 듣고 따라 쓴 다음, 안 보고 써 봐요. 표의 글자를 누르면 소리가 나요.</p>' +
+      '<div class="chips kt" role="group" aria-label="글자 종류">' + ["히라가나", "가타카나"].map(function (t, i) { return '<button type="button" data-go="ktab" data-i="' + i + '" aria-pressed="' + (kata === !!i) + '">' + t + "</button>"; }).join("") + "</div>" +
+      '<div class="row">' + (next ? rowBtn(next, "btn") : '<p class="verdict ok">' + (kata ? "가타카나" : "히라가나") + "를 끝까지 써 봤어요</p>") + (weak ? '<button type="button" class="btn ghost" data-go="kweak">틀린 글자 다시 쓰기 (' + weak + ")</button>" : "") + "</div>" +
+      GROUPS.map(function (g) {
+        var rows = A.rows.filter(function (r) { return r.kata === kata && r.group === g[0]; }), all = [].concat.apply([], rows.map(function (r) { return r.ids; }));
+        return '<section class="kg"><h2>' + g[1] + ' <span class="num">' + all.filter(function (id) { return state.kana[id] === 1; }).length + "/" + all.length + '</span></h2><ul class="krows">' + rows.map(function (r) {
+          var wide = r.group === "base" && r.ids.length === 3;
+          return '<li><div class="kc">' + r.ids.map(function (id, i) {
+            var v = state.kana[id], h = K.toHangul(id);
+            return '<button type="button" class="kcell' + (v === 1 ? " ok" : v === 0 ? " weak" : "") + '"' + (wide ? ' style="grid-column:' + (i * 2 + 1) + '"' : "") + ' data-file="' + A.byId[id].file + '" data-say="' + id + '" aria-label="' + h + (v === 1 ? ", 배운 글자" : v === 0 ? ", 틀린 글자" : "") + ', 듣기"><span lang="ja">' + id + "</span><small>" + h + "</small></button>";
+          }).join("") + '</div><button type="button" class="btn ghost" data-go="krow" data-i="' + A.rows.indexOf(r) + '" aria-label="' + r.ids[0] + '줄 쓰기">쓰기</button></li>';
+        }).join("") + "</ul>" + (g[0] !== "small" ? "" : kata ? '<p class="fine"><span lang="ja">ー</span>는 앞소리를 길게 끄는 표시예요. <span lang="ja">コーヒー</span>(커피)는 ‘코-히-’로 읽어요.</p>' : '<p class="fine">작은 <span lang="ja">っ</span>는 한 박자 멈추는 소리예요. <span lang="ja">がっこう</span>(학교)는 ‘갓코-’로 읽어요.</p>') + "</section>";
+      }).join("");
+  }
+  function kanaResult() {
+    var n = dict.set.length, miss = dict.missed, next = nextRow();
+    return '<section class="card done">' + hanamaru() + "<h1>" + (miss.length ? "끝까지 썼어요" : "모두 안 보고 썼어요") + '</h1><p class="lead">' + n + "글자 가운데 " + (n - miss.length) + "글자를 안 보고 바르게 썼어요.</p>" +
+      (miss.length ? '<h2>다시 써 볼 글자</h2><ul class="missed">' + miss.map(function (id) { return '<li><b class="kn" lang="ja">' + id + "</b><span>" + K.toHangul(id) + "</span></li>"; }).join("") + "</ul>" : "") +
+      '<div class="row center">' + (miss.length ? '<button type="button" class="btn" data-go="wagain">틀린 글자 다시 쓰기</button>' : "") + (next ? rowBtn(next, miss.length ? "btn ghost" : "btn") : "") + '<button type="button" class="btn ghost" data-go="wquit">글자표 보기</button></div></section>';
+  }
   function inkChanged() { if (dict.trace) dict.chars.forEach(function (c, i) { guide(i); }); main.querySelectorAll("[data-ink]").forEach(function (b) { b.disabled = !dict.hist.length; }); }
   function settle() { // 첫 번째 확인 결과로만 점수를 매긴다
     if (dict.first === null) dict.first = dict.marks.every(function (m) { return m.ok; });
@@ -193,7 +239,7 @@
   var orderTimer;
   function stopOrder() { clearTimeout(orderTimer); var p = main.querySelector(".pads"); if (p) p.classList.remove("play"); }
   function playOrder() {
-    stopOrder(); var p = main.querySelector(".pads"); void p.offsetWidth; p.classList.add("play");
+    stopOrder(); var p = main.querySelector(".pads"); if (!p) return; void p.offsetWidth; p.classList.add("play");
     orderTimer = setTimeout(stopOrder, Math.max.apply(null, dict.chars.map(function (c) { return I.paths(c).length; })) * 500 + 1000);
   }
   function undo() {
@@ -277,20 +323,20 @@
   function viewAbout() {
     return '<article class="about" lang="en"><h1>Kotonote</h1><p class="lead">Japanese for Korean speakers, starting from the sounds they already know.</p>' + cells(K.byId["約束"], { size: "lg" }) +
       "<p>Korean and Japanese share thousands of words written with the same Chinese characters. A Korean speaker already says <b>yaksok</b> for “promise”. In Japanese it is <b>yakusoku</b>. A course made for everyone can’t use that head start.</p><p>Kotonote lines the two readings up, character by character, and teaches the sound rules between them. Learners study five words a day, answer a short quiz, and see each word again after 1, 3, 7, 14 and 30 days.</p>" +
-      "<h2>What works today</h2><ul><li>" + K.words.length + " words in " + K.sets.length + " daily sets, each with an example sentence</li><li>Meaning and reading quizzes. Wrong readings are built from typical mistakes, such as dropped long vowels</li><li>Spaced review, streaks, a searchable word list and personal notes</li><li>Writing: trace over each character in stroke order, or take dictation by ear. Use a mouse or finger, in hiragana or kanji</li><li>Sound rules with examples and exceptions</li><li>No sign-up. Progress stays in the learner’s browser</li></ul>" +
+      "<h2>What works today</h2><ul><li>" + K.words.length + " words in " + K.sets.length + " daily sets, each with an example sentence</li><li>Meaning and reading quizzes. Wrong readings are built from typical mistakes, such as dropped long vowels</li><li>Spaced review, streaks, a searchable word list and personal notes</li><li>Kana lessons: hiragana and katakana row by row. Hear each one, trace it, then write it from memory. Each basic letter shows the Chinese character it grew from</li><li>Writing: trace over each character in stroke order, or take dictation by ear. Use a mouse or finger, in hiragana or kanji</li><li>Sound rules with examples and exceptions</li><li>No sign-up. Progress stays in the learner’s browser</li></ul>" +
       '<p>The interface is in Korean because the learners are Korean speakers. This is an early version, built by one person with AI coding tools. Voice: VOICEVOX Nemo. Stroke data: <a href="https://kanjivg.tagaini.net">KanjiVG</a>, <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>.</p><a class="btn" href="#today">Try today’s words</a></article>';
   }
 
   /* ---------- 길 찾기 ---------- */
-  var VIEWS = { today: viewToday, lesson: viewLesson, write: viewWrite, words: viewWords, rules: viewRules, settings: viewSettings, about: viewAbout };
-  var TITLES = { today: "오늘", lesson: "공부하기", write: "쓰기 연습", words: "단어장", rules: "소리 규칙", settings: "설정", about: "About" };
+  var VIEWS = { today: viewToday, kana: viewKana, lesson: viewLesson, write: viewWrite, words: viewWords, rules: viewRules, settings: viewSettings, about: viewAbout };
+  var TITLES = { today: "오늘", kana: "글자 배우기", lesson: "공부하기", write: "쓰기 연습", words: "단어장", rules: "소리 규칙", settings: "설정", about: "About" };
   function route() { var r = location.hash.slice(1); return VIEWS[r] ? r : "today"; }
   function render(move) {
     var r = route();
     if (r === "lesson" && !state.session && !result) { location.replace("#today"); return; }
     if (r !== "lesson") result = null;
     main.innerHTML = VIEWS[r]();
-    if (r === "write" && dict && !dict.marks && !dict.done) inkChanged();
+    if (main.querySelector(".pads") && !dict.marks) inkChanged();
     main.dataset.view = r;
     document.title = TITLES[r] + " | Kotonote";
     document.querySelectorAll(".top nav a").forEach(function (a) { if (a.getAttribute("href") === "#" + r) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
@@ -330,7 +376,10 @@
     },
     wlesson: function () { startWrite(result.fresh.concat(result.review).slice(0, 5)); },
     wone: function (b) { startWrite([b.dataset.id], true); },
-    wagain: function () { startWrite(dict.missed); },
+    wagain: function () { if (dict.k) startKana(dict.missed); else startWrite(dict.missed); },
+    krow: function (b) { startKana(A.rows[+b.dataset.i].ids); },
+    kweak: function () { startKana(weakKana().slice(0, 5)); },
+    ktab: function (b) { state.settings.kata = b.dataset.i === "1"; persist(); render(); main.querySelector('[data-go="ktab"][aria-pressed="true"]').focus(); },
     wblind: function () { startWrite(dict.ids); },
     wpeek: function () { dict.trace = true; dict.first = false; render(); },
     wquit: function () { dict = null; render(true); },
@@ -347,9 +396,11 @@
     wfine: function () { dict.marks = dict.marks.map(function (m) { return m.ok || m.why === "empty" ? m : { ok: true, tip: "" }; }); if (dict.marks.every(function (m) { return m.ok; })) dict.first = true; render(); inkFocus("wnext"); },
     worder: playOrder,
     wnext: function () {
-      if (!dict.first) dict.missed.push(dict.ids[dict.at]);
+      var id = dict.ids[dict.at];
+      if (!dict.first && !(dict.k && dict.at < dict.show)) dict.missed.push(id);
+      if (dict.k && dict.at >= dict.show) { state.kana[id] = dict.first ? 1 : 0; persist(); }
       dict.at++;
-      if (dict.at >= dict.ids.length) { dict.done = true; render(true); } else { newWord(); render(true); playWord(); }
+      if (dict.at >= dict.ids.length) { dict.done = true; render(true); } else { newWord(); render(true); enter(); }
     },
     "export": function () {
       var a = document.createElement("a"), url = URL.createObjectURL(new Blob([JSON.stringify(state, null, 1)], { type: "application/json" }));
@@ -357,7 +408,7 @@
     },
     "import": function () { document.getElementById("file").click(); },
     reset: function () {
-      if (!confirm("배운 단어, 메모, 날짜 기록을 모두 지울까요? 되돌릴 수 없어요.")) return;
+      if (!confirm("배운 단어와 글자, 메모, 날짜 기록을 모두 지울까요? 되돌릴 수 없어요.")) return;
       state = K.blank(); persist(); render(); toast("모두 지웠어요.");
     }
   };
@@ -389,7 +440,7 @@
     }
   });
   document.addEventListener("keydown", function (e) {
-    if (route() === "write" && (e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "z") { e.preventDefault(); undo(); return; }
+    if (main.querySelector(".pads") && (e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "z") { e.preventDefault(); undo(); return; }
     if (route() !== "lesson" || e.ctrlKey || e.metaKey || e.altKey) return;
     if (/^[1-4]$/.test(e.key)) pick(+e.key - 1);
   });

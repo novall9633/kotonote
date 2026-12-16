@@ -18,7 +18,7 @@
   function addDays(key, n) { var p = key.split("-"); return dayKey(new Date(+p[0], +p[1] - 1, +p[2] + n)); }
 
   /* ---------- 저장 ---------- */
-  function blank() { return { words: {}, days: {}, memo: {}, settings: { furigana: true, hangul: false, writeKanji: false, writeAll: false, writeTrace: false }, session: null }; }
+  function blank() { return { words: {}, kana: {}, days: {}, memo: {}, settings: { kata: false, furigana: true, hangul: false, writeKanji: false, writeAll: false, writeTrace: false }, session: null }; }
   // 저장된 값이나 불러온 파일을 그대로 믿지 않고, 아는 모양만 골라 담는다
   function clean(raw) {
     var s = blank(), isDay = function (v) { return typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v); };
@@ -29,11 +29,13 @@
       var m = raw.memo && raw.memo[w.id];
       if (typeof m === "string" && m) s.memo[w.id] = m.slice(0, 300);
     });
+    // 글자: 1 = 안 보고 썼다, 0 = 마지막에 틀렸다
+    window.KN_KANA.list.forEach(function (k) { var v = raw.kana && raw.kana[k.id]; if (v === 0 || v === 1) s.kana[k.id] = v; });
     Object.keys(raw.days || {}).forEach(function (k) {
       var d = raw.days[k];
       if (isDay(k) && d) s.days[k] = { fresh: d.fresh | 0, review: d.review | 0, ok: d.ok | 0, total: d.total | 0 };
     });
-    if (raw.settings) { s.settings.furigana = raw.settings.furigana !== false; s.settings.hangul = raw.settings.hangul === true; s.settings.writeKanji = raw.settings.writeKanji === true; s.settings.writeAll = raw.settings.writeAll === true; s.settings.writeTrace = raw.settings.writeTrace === true; }
+    if (raw.settings) { s.settings.kata = raw.settings.kata === true; s.settings.furigana = raw.settings.furigana !== false; s.settings.hangul = raw.settings.hangul === true; s.settings.writeKanji = raw.settings.writeKanji === true; s.settings.writeAll = raw.settings.writeAll === true; s.settings.writeTrace = raw.settings.writeTrace === true; }
     var q = raw.session;
     if (q && q.day === today() && Array.isArray(q.queue) && Array.isArray(q.fresh) && Array.isArray(q.review) && q.marks &&
         q.fresh.concat(q.review).every(function (id) { return byId[id]; }) &&
@@ -177,6 +179,7 @@
   ("きゃ캬きゅ큐きょ쿄しゃ샤しゅ슈しょ쇼ちゃ차ちゅ추ちょ초にゃ냐にゅ뉴にょ뇨ひゃ햐ひゅ휴ひょ효みゃ먀みゅ뮤みょ묘りゃ랴りゅ류りょ료ぎゃ갸ぎゅ규ぎょ교じゃ자じゅ주じょ조びゃ뱌びゅ뷰びょ뵤ぴゃ퍄ぴゅ퓨ぴょ표").replace(/(..)(.)/g, function (_, a, b) { H[a] = b; });
   function toHangul(kana) {
     var out = "", i = 0, prev = "";
+    kana = kana.replace(/[ァ-ン]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 96); });
     function closeWith(n) { var c = out.slice(-1).charCodeAt(0) - 0xAC00; if (c >= 0 && c % 28 === 0) { out = out.slice(0, -1) + String.fromCharCode(0xAC00 + c + n); return true; } return false; }
     while (i < kana.length) {
       var two = kana.substr(i, 2), one = kana[i];
