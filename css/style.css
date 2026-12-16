@@ -237,3 +237,10 @@ main[data-view="write"] { max-width: 46rem; }
   .top nav a { padding: 0 .5rem; }
 }
 @media (max-width: 350px) { .top nav a { padding: 0 .35rem; } .top nav { margin: 0 -.35rem; width: calc(100% + .7rem); } }
+.pad .trace path { stroke: var(--line); opacity: 1; stroke-dasharray: none; }
+.pad .trace path.now { stroke: var(--green); opacity: .55; }
+.pad .dot { fill: var(--green); stroke: none; }
+.pads.play .trace path { stroke: var(--green); stroke-dasharray: 1; }
+.pads.play .dot { display: none; }
+.write .tip { color: var(--ink-2); }
+.write > .link { margin: .25rem .5rem 0; }
