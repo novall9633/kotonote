@@ -1,10 +1,13 @@
-# 단어와 예문의 음성 파일을 만든다. 손으로 실행하고, 결과는 내려받아 확인한 뒤 audio/ 에 넣는다.
+# 단어, 예문, 한 글자의 음성 파일을 만든다. 손으로 실행하고, 결과는 내려받아 확인한 뒤 audio/ 에 넣는다.
 name: make-audio
 on:
   workflow_dispatch:
     inputs:
       voice:
         description: VOICEVOX Nemo style id (비우면 첫 번째 음성)
+        required: false
+      only:
+        description: "만들 것: w 단어, e 예문, k 글자 (비우면 모두)"
         required: false
 permissions:
   contents: read
@@ -23,6 +26,7 @@ jobs:
       - name: Make audio
         env:
           VOICE: ${{ inputs.voice }}
+          ONLY: ${{ inputs.only }}
         run: |
           chmod +x "$RUNNER_TEMP/nemo/run"
           (cd "$RUNNER_TEMP/nemo" && ./run --host 127.0.0.1 --port 50121 > "$RUNNER_TEMP/engine.log" 2>&1 &)

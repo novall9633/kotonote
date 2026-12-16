@@ -1,5 +1,6 @@
-"""단어와 예문을 VOICEVOX Nemo로 읽어 audio/*.mp3 를 만든다.
-읽기가 js/words.js 의 후리가나와 다르면 report.txt 에 적고, 그 파일은 만들지 않는다."""
+"""단어, 예문, 한 글자 소리를 VOICEVOX Nemo로 읽어 audio/*.mp3 를 만든다.
+읽기가 js/words.js 의 후리가나와 다르면 report.txt 에 적고, 그 파일은 만들지 않는다.
+환경 변수 ONLY 에 첫 글자를 적으면 그것만 만든다 (w 단어, e 예문, k 글자)."""
 import json, os, re, subprocess, sys, urllib.parse, urllib.request
 
 URL = "http://127.0.0.1:50121"
@@ -39,18 +40,19 @@ lines.append(f"used: {sid}")
 os.makedirs("audio", exist_ok=True)
 bad = 0
 for w in words:
-    for kind, text, want in (("w", w["id"], w["kana"]), ("e", w["ex"], w["exk"])):
-        q = json.loads(post(f"/audio_query?speaker={sid}&text={urllib.parse.quote(text)}"))
-        got = "".join(m["text"] for p in q["accent_phrases"] for m in p["moras"])
-        same = norm(got) == norm(want)
-        lines.append(f"{'ok ' if same else 'BAD'} {kind}{w['n']} {text} | {got} | {want}")
-        if not same:
-            bad += 1
-            continue
-        q["speedScale"] = 0.88
-        q["prePhonemeLength"], q["postPhonemeLength"] = 0.1, 0.2
-        wav = post(f"/synthesis?speaker={sid}", json.dumps(q).encode())
-        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", "-", "-ac", "1", "-af", "loudnorm=I=-16:TP=-1.5", "-ar", "24000", "-b:a", "56k", f"audio/{kind}{w['n']}.mp3"], input=wav, check=True)
+    if not w["file"].startswith(tuple(os.environ.get("ONLY") or "wek")):
+        continue
+    q = json.loads(post(f"/audio_query?speaker={sid}&text={urllib.parse.quote(w['text'])}"))
+    got = "".join(m["text"] for p in q["accent_phrases"] for m in p["moras"])
+    same = got == w["want"] if w.get("exact") else norm(got) == norm(w["want"])
+    lines.append(f"{'ok ' if same else 'BAD'} {w['file']} {w['text']} | {got} | {w['want']}")
+    if not same:
+        bad += 1
+        continue
+    q["speedScale"] = 0.75 if w.get("exact") else 0.88
+    q["prePhonemeLength"], q["postPhonemeLength"] = 0.1, 0.2
+    wav = post(f"/synthesis?speaker={sid}", json.dumps(q).encode())
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", "-", "-ac", "1", "-af", "loudnorm=I=-16:TP=-1.5", "-ar", "24000", "-b:a", "56k", f"audio/{w['file']}.mp3"], input=wav, check=True)
 lines.append(f"mismatch: {bad}")
 open("report.txt", "w", encoding="utf-8").write("\n".join(lines))
 print("\n".join(lines))
