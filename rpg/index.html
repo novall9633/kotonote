@@ -1,0 +1,32 @@
+<!doctype html>
+<!--
+  열두 고개 — 직업이 다섯인 턴제 RPG
+  자료 js/data.js → 싸움 규칙 js/battle.js, 여정 js/run.js (둘 다 화면을 모름) → 그림 js/sprites.js · js/scene.js, 소리 js/sound.js → 화면 js/main.js
+  핵심: 운을 싸움 밖으로 뺌. 버튼에 적힌 숫자가 그대로 나오고, 적이 다음에 할 일도 미리 보임. 운은 갈림길과 성장에만 있음
+-->
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>열두 고개</title>
+  <meta name="description" content="무사, 궁수, 도사, 의원, 광대. 호랑이가 지키는 열두 고개를 넘는 턴제 RPG.">
+  <meta name="theme-color" content="#17493f">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%23bfe3dc'/><circle cx='11' cy='5' r='3' fill='%23e0402f'/><path d='M0 16L6 5l6 11z' fill='%232f8f83'/></svg>">
+  <link rel="preload" href="fonts/Galmuri11-Bold.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <main class="game">
+    <header class="top">
+      <svg id="ridge" viewBox="0 0 288 32" role="img" preserveAspectRatio="xMinYMid meet"></svg>
+      <p id="bag"></p>
+      <button type="button" id="mute" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 8v4h3l4 3.5v-11L6 8z"/><path class="on" d="M13 7.3a4 4 0 0 1 0 5.4M15.3 5a7.2 7.2 0 0 1 0 10"/><path class="off" d="M13 8l4 4M17 8l-4 4"/></svg></button>
+    </header>
+    <div class="stage"><canvas id="view" aria-hidden="true"></canvas><div id="bars"></div></div>
+    <section class="panel" id="panel"></section>
+  </main>
+  <noscript><p>게임을 하려면 브라우저에서 자바스크립트를 켜 주세요.</p></noscript>
+  <script src="js/data.js"></script><script src="js/battle.js"></script><script src="js/run.js"></script>
+  <script src="js/sprites.js"></script><script src="js/scene.js"></script><script src="js/sound.js"></script><script src="js/main.js"></script>
+</body>
+</html>
