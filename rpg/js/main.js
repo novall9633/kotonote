@@ -1,179 +1,110 @@
-/* 화면. 여정(run)과 싸움(battle)이 계산한 것을 보여 주고, 고른 것을 전한다 */
+/* 화면과 조작. 손가락(또는 마우스)으로 끌거나 방향키로 움직이고, 고를 때는 게임이 멈춘다 */
 (function () {
   "use strict";
-  var D = window.DATA, B = window.BATTLE, R = window.RUN, SC = window.SCENE, SP = window.SPRITES, SO = window.SOUND, KEY = "study-passes-v1";
-  function $(id) { return document.getElementById(id); }
-  var panel = $("panel"), view = $("view"), ctx = view.getContext("2d"), save = load(), run = null, battle = null, busy = false, chosen = save.last || "musa", seen = null, last = 0, picksLeft = 0, inn = {};
-  var END = {
-    musa: "칼을 내려놓고 떡 보자기를 풀었다. 고갯마루에서 먹는 떡이 제일 맛있었다.", gungsu: "마지막 화살은 쏘지 않고 남겨 두었다. 돌아가는 길은 쏠 일이 없었다.",
-    dosa: "호랑이 등에 부적을 하나 붙여 주었다. ‘떡은 하루에 하나만.’", uiwon: "호랑이의 썩은 이를 뽑아 주었다. 그 뒤로 떡을 조금만 달라고 했다.", gwangdae: "호랑이가 배를 잡고 웃었다. 이제 고개마다 탈춤판이 벌어진다."
-  };
+  var D = window.DATA, G = window.GAME, R = window.DRAW, S = window.SOUND, SP = window.SPRITES, KEY = "passes-horde-v1", STEP = 1 / 60;
+  function $(i) { return document.getElementById(i); }
+  var view = $("view"), panel = $("panel"), hud = $("hud"), save = load(), chosen = save.last || "musa", hard = false, g = null, demo = null, mode = "title", last = 0, acc = 0, slow = 0, keys = {}, stick = null, openAt = 0, shown = {}, toastT = 0;
 
-  /* ---------- 저장 ---------- */
   function load() {
-    var s = { best: {}, clear: {}, muted: false, last: null, run: null };
-    try {
-      var raw = JSON.parse(localStorage.getItem(KEY) || "null") || {};
-      D.ORDER.forEach(function (c) { if (raw.best && raw.best[c] > 0) s.best[c] = Math.min(12, raw.best[c] | 0); if (raw.clear && raw.clear[c] > 0) s.clear[c] = raw.clear[c] | 0; });
-      s.muted = raw.muted === true; if (D.CLASSES[raw.last]) s.last = raw.last;
-      if (okRun(raw.run)) s.run = raw.run;
-    } catch (e) { /* 못 읽으면 처음부터 */ }
+    var s = { best: {}, muted: false, last: null };
+    try { var raw = JSON.parse(localStorage.getItem(KEY) || "null") || {}; D.ORDER.forEach(function (c) { var b = raw.best && raw.best[c]; if (b && b.pass >= 1 && b.pass <= 12 && b.kills >= 0) s.best[c] = { pass: b.pass | 0, kills: b.kills | 0, win: b.win === true, hot: b.hot === true }; }); s.muted = raw.muted === true; if (D.CLASSES[raw.last]) s.last = raw.last; } catch (e) { /* 못 읽으면 처음부터 */ }
     return s;
   }
-  function okRun(r) {
-    return !!r && !!D.CLASSES[r.cls] && ["hp", "max", "atk", "maxEn", "extra", "tteok", "coin", "pass", "wins", "given"].every(function (k) { return typeof r[k] === "number" && isFinite(r[k]) && r[k] >= 0; }) && r.hp > 0 && r.pass >= 1 && r.pass <= 12 && r.ups && typeof r.ups === "object" && Array.isArray(r.seen) &&
-      Array.isArray(r.roads) && r.roads.length > 0 && r.roads.every(function (x) { return x && (x.type === "inn" || (x.type === "event" && D.EVENTS.some(function (e) { return e.id === x.id; })) || (/^(fight|strong|boss)$/.test(x.type) && D.FOES[x.foe])); });
-  }
   function store() { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) { /* 저장이 막혀도 놀 수 있다 */ } }
-  function keep() { save.run = run && JSON.parse(JSON.stringify(run)); store(); }
-
-  /* ---------- 작은 도구 ---------- */
   function pic(id, cls) { return '<canvas class="pic ' + (cls || "") + '" data-pic="' + id + '" aria-hidden="true"></canvas>'; }
-  function draw() { panel.querySelectorAll("[data-pic]").forEach(function (c) { var s = SP.get(c.dataset.pic); c.width = s.width; c.height = s.height; c.getContext("2d").drawImage(s, 0, 0); }); }
-  function show(html, focus) { panel.innerHTML = html; draw(); panel.scrollTop = 0; var f = panel.querySelector(focus || "[data-focus]"); if (f) f.focus({ preventScroll: true }); }
-  function btn(act, label, o) { o = o || {}; return '<button type="button" class="' + (o.cls || "go") + '" data-act="' + act + '"' + (o.v !== undefined ? ' data-v="' + o.v + '"' : "") + (o.off ? " disabled" : "") + (o.focus ? " data-focus" : "") + ">" + label + "</button>"; }
-  function heroPic(b) { return b && b.hero.cls === "gwangdae" && b.hero.mask === "cry" ? "gwangdae-cry" : (b ? b.hero.cls : run ? run.cls : chosen); }
+  function paint(el) { el.querySelectorAll("[data-pic]").forEach(function (c) { var s = SP.get(c.dataset.pic); c.width = s.width; c.height = s.height; c.getContext("2d").drawImage(s, 0, 0); }); }
+  function open_(cls, html) { panel.className = "panel " + cls; panel.innerHTML = html; panel.hidden = false; paint(panel); panel.scrollTop = 0; stick = null; openAt = performance.now(); var f = panel.querySelector("[data-focus]"); if (f) f.focus({ preventScroll: true }); }
+  function btn(act, label, cls, focus) { return '<button type="button" class="' + (cls || "go") + '" data-act="' + act + '"' + (focus ? " data-focus" : "") + ">" + label + "</button>"; }
+  function clockText(t) { t = Math.floor(t); return Math.floor(t / 60) + ":" + ("0" + t % 60).slice(-2); }
 
-  /* ---------- 위쪽: 산줄기와 가진 것 ---------- */
-  function ridge() {
-    var n = run ? run.pass : 0, d = "M0 30", marks = "", x, h;
-    for (var i = 1; i <= 12; i++) { x = i * 24 - 12; h = i % 4 ? 15 : 24; d += "L" + (x - 8) + " 28L" + x + " " + (30 - h) + "L" + (x + 8) + " 28"; marks += '<path class="' + (i < n ? "past" : i === n ? "now" : "") + '" d="M' + (x - 11) + " 30L" + x + " " + (30 - h) + "L" + (x + 11) + ' 30Z"/>'; }
-    $("ridge").innerHTML = marks; $("ridge").setAttribute("aria-label", n > 12 ? "열두 고개를 모두 넘음" : n ? "열두 고개 가운데 " + n + "번째" : "열두 고개");
-    $("bag").innerHTML = run ? "<span>힘 <b>" + run.atk + "</b></span><span>떡 <b>" + (battle ? battle.hero.tteok : run.tteok) + "</b></span><span>엽전 <b>" + (run.coin + (battle ? battle.hero.coin : 0)) + "</b></span>" : "";
-  }
-  function bar(who, name, hp, max, chips, extra) {
-    return '<div class="who ' + who + '"><p class="nm"><b>' + name + "</b><span>" + hp + "/" + max + '</span></p><div class="hp" role="img" aria-label="' + name + " 체력 " + hp + ", 최대 " + max + '"><i style="width:' + Math.max(0, hp / max * 100) + '%"' + (hp / max < .3 ? ' class="low"' : "") + "></i></div>" + (extra || "") + (chips.length ? '<p class="chips">' + chips.map(function (c) { return "<span>" + c + "</span>"; }).join("") + "</p>" : "") + "</div>";
-  }
-  function bars() {
-    var out = "";
-    if (battle) {
-      var h = battle.hero, f = battle.foe, F = D.FOES[f.id], hc = [], fc = [], it = B.intent(battle);
-      if (h.block) hc.push("막기 " + h.block); if (h.aim) hc.push("조준 " + h.aim); if (h.buff) hc.push("피해 +" + h.buff * 30 + "%"); if (h.weak) hc.push("힘빠짐 " + h.weak); if (h.evade) hc.push("피할 준비"); if (h.cls === "gwangdae") hc.push(h.mask === "smile" ? "웃는 탈" : "우는 탈");
-      if (f.block) fc.push("막기 " + f.block); if (f.poison) fc.push("독 " + f.poison); if (f.weak) fc.push("힘빠짐 " + f.weak); if (f.grow) fc.push("커짐 " + f.grow);
-      out = bar("me", D.CLASSES[h.cls].name, seen.hero, h.max, hc) + bar("foe", (f.strong ? "힘센 " : "") + F.name, seen.foe, f.max, fc, battle.over ? "" : '<p class="next ' + (it.attack ? "hit" : it.type === "charge" ? "warn" : "") + '"><span class="sr">다음 움직임: </span>' + it.text + "</p>");
-    } else if (run) out = bar("me", D.CLASSES[run.cls].name, run.hp, run.max, []);
-    $("bars").innerHTML = out; ridge();
-  }
-
-  /* ---------- 첫 화면: 직업 고르기 ---------- */
+  /* ---------- 첫 화면 ---------- */
   function title() {
-    run = null; battle = null; document.body.className = "at-title"; SC.clear(); SC.set({ zone: 0, hero: chosen, foe: null, road: null, grow: 0 }); bars();
-    var c = D.CLASSES[chosen], a = B.tools({ hero: { cls: chosen, atk: c.atk, hp: c.hp, max: c.hp, ups: {}, buff: 0, weak: 0, aim: 0, mask: "smile", stole: 0 }, foe: { poison: 0, block: 0 }, log: [] }, null);
-    show('<div class="title"><h1>열두 고개</h1><p>떡 하나 주면 안 잡아먹지. 호랑이가 지키는 열두 고개를 넘어가세요.</p></div>' +
-      '<div class="jobs" role="group" aria-label="직업 고르기">' + D.ORDER.map(function (id) { return '<button type="button" data-act="job" data-v="' + id + '" aria-pressed="' + (id === chosen) + '">' + pic(id) + "<b>" + D.CLASSES[id].name + "</b>" + (save.clear[id] ? "<small>넘었어요</small>" : save.best[id] ? "<small>" + save.best[id] + "고개</small>" : "") + "</button>"; }).join("") + "</div>" +
-      '<div class="job"><p><b>' + c.easy + "</b> · 체력 " + c.hp + " · 힘 " + c.atk + "</p><p>" + c.sum + "</p><dl>" + c.skills.map(function (s) { return "<div><dt>" + s.name + (s.cost ? ' <i class="cost">' + s.cost + "</i>" : "") + "</dt><dd>" + s.text(a) + "</dd></div>"; }).join("") + "</dl></div>" +
-      '<div class="acts">' + (save.run ? btn("resume", "이어서 하기: " + D.CLASSES[save.run.cls].name + ", " + save.run.pass + "번째 고개", { focus: true }) : "") + btn("start", c.name + ((c.name.charCodeAt(c.name.length - 1) - 44032) % 28 ? "으로" : "로") + " 떠나기", { cls: save.run ? "sub" : "go", focus: !save.run }) + "</div>");
+    mode = "title"; g = null; hud.hidden = true; S.music(false); R.clear(); demo = G.create(chosen, null); demo.view = R.fit(innerWidth, innerHeight);
+    var c = D.CLASSES[chosen], won = D.ORDER.some(function (k) { return save.best[k] && save.best[k].win; }); if (!won) hard = false;
+    open_("title", '<h1>열두 고개</h1><p class="lead">움직이기만 하면 돼요. 공격은 저절로 나가요. 6분을 버티고 호랑이를 잡으세요.</p><div class="jobs" role="group" aria-label="직업 고르기">' + D.ORDER.map(function (k) { var b = save.best[k]; return '<button type="button" data-act="job" data-v="' + k + '" aria-pressed="' + (k === chosen) + '">' + pic(k) + "<b>" + D.CLASSES[k].name + "</b><small>" + (!b ? "&nbsp;" : b.hot ? "매운맛 완주" : b.win ? "완주" : b.pass + "고개") + "</small></button>"; }).join("") + '</div><p class="sum">' + c.sum + '</p><ul class="kit"><li>' + pic(c.own) + "<span><b>" + D.WEAPONS[c.own].name + "</b>" + D.WEAPONS[c.own].text(1) + "</span></li><li>" + pic("bolt") + "<span><b>필살기: " + c.ult + "</b>" + c.ultSum + "</span></li></ul>" + (won ? '<label class="hot"><input type="checkbox" id="hot"' + (hard ? " checked" : "") + "> 매운맛 <small>적이 더 많고, 튼튼하고, 아파요</small></label>" : "") + '<div class="acts">' + btn("start", "시작하기", "go", true) + '</div><p class="how">손가락이나 마우스로 끌기, 또는 방향키. 필살기는 스페이스</p>');
+  }
+  function start() { save.last = chosen; store(); g = G.create(chosen, null, hard); g.view = R.fit(innerWidth, innerHeight); demo = null; mode = "play"; panel.hidden = true; panel.innerHTML = ""; hud.hidden = false; shown = {}; $("kit").innerHTML = ""; R.clear(); acc = 0; slow = 0; S.wake(); S.music(true); view.focus({ preventScroll: true }); eat(); hudding(); }
+  function levelUp() {
+    mode = "level"; open_("level", "<h2>" + g.lv + "단계! <small>하나를 고르세요</small></h2><div class=\"cards\">" + g.choices.map(function (c, i) { return '<button type="button" class="card' + (c.evo ? " evo" : c.key[0] === "p" ? " thing" : "") + '" data-act="pick" data-v="' + c.key + '"' + (i ? "" : " data-focus") + ">" + pic(c.id) + '<span class="tx"><b>' + c.name + (c.tag ? " <i>" + c.tag + "</i>" : "") + "</b><span>" + c.text + '</span></span><kbd aria-hidden="true">' + (i + 1) + "</kbd></button>"; }).join("") + "</div>");
+  }
+  function pause() { if (mode !== "play") return; mode = "pause"; S.music(false); open_("pause", "<h2>잠깐 멈춤</h2>" + kitList() + '<div class="acts">' + btn("resume", "이어서 하기", "go", true) + btn("again", "처음부터", "sub") + btn("home", "직업 고르기", "sub") + "</div>"); }
+  function kitList() { return '<ul class="kit wide">' + Object.keys(g.w).map(function (k) { var W = D.WEAPONS[k], l = g.w[k]; return "<li>" + pic(k) + "<span><b>" + (W.own && l >= D.MAXW ? W.evo : W.name) + "</b>" + (W.own && l >= D.MAXW ? "비기" : l + "단계") + "</span></li>"; }).concat(Object.keys(g.p).map(function (k) { return "<li>" + pic(k) + "<span><b>" + D.PASSIVES[k].name + "</b>" + g.p[k] + "단계</span></li>"; })).join("") + "</ul>"; }
+  var ENDING = { musa: "호랑이가 꼬리를 내리고 길을 비켰다.", gungsu: "마지막 화살이 호랑이의 떡 바구니를 맞혔다.", dosa: "호랑이 이마에 부적이 붙었다. ‘떡은 하루에 하나만.’", uiwon: "호랑이는 배탈이 났다. 의원이 약을 지어 주었다.", gwangdae: "호랑이가 어깨춤을 추며 고개를 내려갔다." };
+  function finish() {
+    var win = g.state === "win", b = save.best[g.cls], was = b ? b.kills : 0, n = { pass: Math.max(b ? b.pass : 0, win ? 12 : g.pass), kills: Math.max(was, g.kills), win: win || !!(b && b.win), hot: (win && !!g.hard) || !!(b && b.hot) }; save.best[g.cls] = n; store(); mode = "end"; hud.hidden = true; $("toast").classList.remove("on"); S.music(false);
+    var sum = 0, list = Object.keys(g.dealt).map(function (k) { sum += g.dealt[k]; return [k, g.dealt[k]]; }).sort(function (p, q) { return q[1] - p[1]; }).slice(0, 5);
+    open_("end" + (win ? " win" : ""), "<h2>" + (win ? "열두 고개를 넘었어요!" : g.pass + "번째 고개에서 쓰러졌어요") + "</h2><p>" + (win ? ENDING[g.cls] : g.pass >= 12 ? "호랑이가 코앞이었어요." : "호랑이까지 고개 " + (12 - g.pass) + "개 남았어요.") + '</p><dl class="score"><div><dt>버틴 시간</dt><dd>' + clockText(g.t) + "</dd></div><div><dt>쓰러뜨린 적</dt><dd>" + g.kills + (was && g.kills > was ? " <small>최고 기록</small>" : "") + "</dd></div><div><dt>단계</dt><dd>" + g.lv + '</dd></div></dl><h3>무엇이 가장 셌나</h3><ul class="dealt">' + list.map(function (x) { var p = Math.round(x[1] / sum * 100); return "<li>" + pic(x[0] === "ult" ? "bolt" : x[0]) + "<span>" + (x[0] === "ult" ? D.CLASSES[g.cls].ult : D.WEAPONS[x[0]].own && g.w[x[0]] >= D.MAXW ? D.WEAPONS[x[0]].evo : D.WEAPONS[x[0]].name) + '</span><i><u style="width:' + p + '%"></u></i><b>' + p + "%</b></li>"; }).join("") + '</ul><div class="acts">' + btn("again", "한 판 더", "go", true) + btn("home", "직업 고르기", "sub") + "</div>");
   }
 
-  /* ---------- 갈림길 ---------- */
-  function map() {
-    battle = null; document.body.className = ""; var z = R.zone(run.pass); SC.clear(); SC.set({ zone: z, hero: run.cls, foe: null, road: null, grow: 0 }); keep(); bars();
-    if (run.pass > (save.best[run.cls] || 0)) { save.best[run.cls] = run.pass; store(); }
-    show("<h2>" + run.pass + "번째 고개 <small>" + D.ZONES[z].name + "</small></h2>" + (run.roads.length > 1 ? "<p>어느 길로 갈까요?</p>" : "<p>길이 하나뿐이에요. 무언가 버티고 서 있어요.</p>") + '<div class="roads n' + run.roads.length + '">' + run.roads.map(function (r, i) {
-      var f = D.FOES[r.foe], t = r.type === "inn" ? ["inn", "주막", "쉬고 장을 봐요"] : r.type === "event" ? ["sign", "낯선 기척", "무슨 일이 생길지 몰라요"] : [r.foe, (r.type === "strong" ? "힘센 " : "") + f.name, r.type === "fight" ? "이기면 성장 1번" : r.type === "strong" ? "이기면 성장 2번, 떡 1개" : "이기면 성장 2번, 떡 2개"];
-      return '<button type="button" class="road ' + r.type + '" data-act="road" data-v="' + i + '"' + (i ? "" : " data-focus") + ">" + pic(t[0]) + "<span><b>" + t[1] + "</b><small>" + t[2] + "</small></span></button>";
-    }).join("") + "</div>");
+  /* ---------- 위쪽 표시: 바뀐 것만 고친다 ---------- */
+  function put(id, v) { if (shown[id] !== v) { shown[id] = v; return true; } return false; }
+  function hudding() {
+    var x = Math.min(100, g.xp / g.need * 100).toFixed(1); if (put("xp", x)) $("xp").firstChild.style.width = x + "%";
+    if (put("lv", g.lv)) $("lv").textContent = g.lv; if (put("time", clockText(g.t))) $("time").textContent = shown.time; if (put("kills", g.kills)) $("kills").textContent = g.kills;
+    if (put("pass", g.pass)) { var m = ""; for (var i = 1; i <= 12; i++) { var q = i * 14 - 7, h = i % 4 ? 11 : 18; m += '<path class="' + (i < g.pass ? "past" : i === g.pass ? "now" : "") + '" d="M' + (q - 7) + " 21L" + q + " " + (21 - h) + "L" + (q + 7) + ' 21Z"/>'; } $("ridge").innerHTML = m; $("ridge").setAttribute("aria-label", "열두 고개 가운데 " + g.pass + "번째"); }
+    var kit = JSON.stringify([g.w, g.p]); if (put("kit", kit)) { $("kit").innerHTML = Object.keys(g.w).concat(Object.keys(g.p)).map(function (k) { var l = g.w[k] || g.p[k]; return "<li>" + pic(k) + "<b>" + (l >= D.MAXW ? "★" : l) + "</b></li>"; }).join(""); paint($("kit")); }
+    var b = g.boss; if (put("boss", b ? b.id : "")) { $("boss").hidden = !b; if (b) $("boss").firstChild.textContent = D.FOES[b.id].name; } if (b) { var p = (Math.max(0, b.hp) / b.max * 100).toFixed(1); if (put("bhp", p)) $("boss").querySelector("i").style.width = p + "%"; }
+    var u = Math.floor(g.ult * 100); if (put("ult", u)) { $("ult").style.setProperty("--p", u + "%"); $("ult").classList.toggle("ready", u >= 100); $("ult").setAttribute("aria-label", "필살기 " + D.CLASSES[g.cls].ult + (u >= 100 ? ", 준비됨" : ", " + u + "%")); }
   }
-  function road(i) {
-    var r = run.roads[i]; if (!r) return;
-    if (r.type === "inn") { inn = {}; SC.set({ road: "inn" }); return innView("따뜻한 국 냄새가 나요."); }
-    if (r.type === "event") { SC.set({ road: "sign" }); return eventView(r.id); }
-    battle = B.create(run, r.foe, run.pass, r.type === "strong"); seen = { hero: battle.hero.hp, foe: battle.foe.hp }; busy = false;
-    SC.clear(); SC.set({ foe: r.foe, road: null, grow: 0 }); bars(); fightView("“" + D.FOES[r.foe].line.replace(/[“”]/g, "") + "”", true);
-  }
-
-  /* ---------- 싸움 ---------- */
-  function fightView(msg, first) {
-    var b = battle, h = b.hero, p = B.price(b), pips = ""; for (var i = 0; i < h.maxEn; i++) pips += '<i class="' + (i < h.en ? "on" : "") + '"></i>';
-    var keepFocus = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.v;
-    show('<p class="msg" role="status">' + msg + '</p><p class="en"><span>기력 <b>' + h.en + "</b></span>" + pips + '</p><div class="skills">' + D.CLASSES[h.cls].skills.map(function (s, i) {
-      var a = B.tools(b, s), c = B.cost(b, s), wait = h.cd[s.id];
-      return '<button type="button" class="skill" data-act="skill" data-v="' + s.id + '"' + (B.can(b, s) && !busy ? "" : " disabled") + '><b><kbd aria-hidden="true">' + (i + 1) + "</kbd>" + s.name + (h.ups[s.id] ? '<em title="강화함">+</em>' : "") + (c ? '<i class="cost"><span class="sr">기력 </span>' + c + "</i>" : "") + "</b><span>" + (wait ? wait + "턴 뒤에 쓸 수 있어요" : s.text(a)) + "</span></button>";
-    }).join("") + '</div><div class="food">' + btn("eat", "떡 먹기 <small>체력 +" + Math.round(h.max * .3) + ", 턴 안 씀</small>", { cls: "sub", off: busy || !B.canEat(b) }) +
-      btn("give", b.foe.boss && !p ? "떡 주기 <small>떡에는 관심이 없어요</small>" : "떡 " + p + "개 주기 <small>" + (b.foe.id === "tiger" ? "한 턴 쉬어요" : "싸우지 않고 지나가요") + "</small>", { cls: "sub", off: busy || !p || h.tteok < p }) + "</div>",
-      keepFocus ? '[data-v="' + keepFocus + '"]:not(:disabled)' : first ? ".skill:not(:disabled)" : ".none");
-  }
-  var WAIT = { skill: 90, foeHit: 170, poison: 330, foeMove: 260, heroHit: 210, note: 190, block: 170, heal: 240, eat: 120, give: 260, say: 420, end: 750 };
-  function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
-  async function playLog() {
-    busy = true; var b = battle, list = b.log.splice(0), msg = ""; panel.querySelectorAll("button").forEach(function (x) { x.disabled = true; });
-    for (var i = 0; i < list.length; i++) {
-      var e = list[i]; if (battle !== b) return;
-      SC.react(e); SO.play(e);
-      if (e.t === "foeHit") seen.foe -= e.n; if (e.t === "poison") seen.foe -= e.n; if (e.t === "heroHit") seen.hero -= e.n;
-      if (e.t === "heal") seen[e.who === "hero" ? "hero" : "foe"] += e.n;
-      if (e.t === "skill") msg = e.name + "!"; if (e.t === "foeMove") msg = D.FOES[b.foe.id].name + ": " + e.text; if (e.t === "say") msg = e.text; if (e.t === "give") msg = "떡을 건넸다.";
-      if (msg) { var m = panel.querySelector(".msg"); if (m && m.textContent !== msg) m.textContent = msg; }
-      seen.hero = Math.max(0, seen.hero); seen.foe = Math.max(0, seen.foe); paintBars();
-      await wait(WAIT[e.t] || 100);
-    }
-    if (battle !== b) return;
-    seen = { hero: b.hero.hp, foe: b.foe.hp }; busy = false; SC.set({ hero: heroPic(b) }); SC.grow(b.foe.grow); bars();
-    if (b.over) return over();
-    fightView(msg || "어떻게 할까요?");
-  }
-  function paintBars() { [["me", "hero"], ["foe", "foe"]].forEach(function (w) { var el = document.querySelector("#bars ." + w[0]); if (!el) return; var max = battle[w[1]].max, v = seen[w[1]]; el.querySelector(".nm span").textContent = v + "/" + max; var i = el.querySelector(".hp i"); i.style.width = v / max * 100 + "%"; i.classList.toggle("low", v / max < .3); }); }
-  function useSkill(id) { if (busy || !battle || battle.over) return; if (B.act(battle, id)) { if (id === "mask") SC.set({ hero: heroPic(battle) }); playLog(); } }
-
-  function over() {
-    var b = battle, F = D.FOES[b.foe.id], res;
-    if (b.over === "lose") {
-      save.run = null; store(); var p = run.pass;
-      return show('<div class="end"><h2>' + p + "번째 고개에서 쓰러졌어요</h2><p>" + F.name + "의 체력이 " + b.foe.hp + " 남아 있었어요." + (b.hero.tteok ? " 떡도 " + b.hero.tteok + "개 남았고요." : "") + '</p><div class="acts">' + btn("again", "다시 떠나기", { focus: true }) + btn("home", "다른 직업 고르기", { cls: "sub" }) + "</div></div>");
-    }
-    res = R.settle(run, b); battle = null; bars();
-    if (run.pass === R.LAST) return finale();
-    if (!res.picks) { R.next(run); keep(); return show('<div class="end"><h2>떡을 받고 물러갔어요</h2><p>싸우지 않아서 얻은 것도 없어요.</p><div class="acts">' + btn("map", "다음 고개로", { focus: true }) + "</div></div>"); }
-    picksLeft = res.picks; growView("엽전 +" + res.coin + (res.tteok ? ", 떡 +" + res.tteok : "") + (b.foe.boss ? ", 체력도 조금 돌아왔어요" : ""), F.name);
-  }
-  function growView(got, foe) {
-    var list = R.growth(run);
-    show("<h2>" + (foe ? foe + " 물리침" : "하나 더 고르세요") + (got ? " <small>" + got + "</small>" : "") + "</h2><p>무엇을 키울까요?" + (picksLeft > 1 ? " 두 번 고를 수 있어요." : "") + '</p><div class="grow">' + list.map(function (g, i) { return '<button type="button" class="card' + (g.key.slice(0, 3) === "up:" ? " up" : "") + '" data-act="grow" data-v="' + g.key + '"' + (i ? "" : " data-focus") + "><b>" + g.name + "</b><span>" + g.text + "</span></button>"; }).join("") + "</div>");
-  }
-  function finale() {
-    var c = run.cls; save.clear[c] = (save.clear[c] || 0) + 1; save.best[c] = 12; save.run = null; store(); SO.play({ t: "finale" });
-    show('<div class="end"><h2>열두 고개를 모두 넘었어요!</h2><p>' + END[c] + "</p><p>" + run.wins + "번 이겼고, " + (run.given ? run.given + "번은 떡을 주고 지나왔어요." : "한 번도 떡으로 비켜 가지 않았어요.") + "</p>" + '<div class="acts">' + btn("home", "다른 직업으로 떠나기", { focus: true }) + "</div></div>");
-    run.pass = 13; SC.set({ foe: null, road: "tiger" }); ridge();
+  function toast(big, small) { $("toast").innerHTML = "<b>" + big + "</b>" + (small ? "<span>" + small + "</span>" : ""); $("toast").classList.add("on"); toastT = 2; }
+  function eat() {
+    var o = g || demo; o.log.splice(0).forEach(function (e) {
+      R.react(e, o); if (!g) return; S.play(e);
+      if (e.t === "pass") { var W = D.PASSES[e.n - 1]; toast(e.n + "번째 고개", W.boss ? D.FOES[W.boss].name + (W.boss === "chief" ? "이" : "가") + " 길을 막아요!" : e.n % 4 === 1 ? D.ZONES[(e.n - 1) / 4] : W.ring ? "에워싸였어요!" : ""); if (W.boss) S.music(true, true); }
+      if (e.t === "die" && e.boss) { slow = .7; if (g.state === "play") { S.music(true, false); toast(D.FOES[e.id].name + " 물리침!", "두 가지를 고르세요"); } }
+    });
   }
 
-  /* ---------- 주막 · 사건 ---------- */
-  function innView(msg) {
-    show("<h2>주막 <small>" + msg + '</small></h2><div class="shop">' + R.INN.map(function (x, i) {
-      var off = (x.once && inn[x.key]) || run.coin < x.price || (/sleep|soup/.test(x.key) && run.hp >= run.max);
-      return '<button type="button" class="card" data-act="buy" data-v="' + i + '"' + (off ? " disabled" : "") + "><b>" + x.name + "</b><span>" + (/sleep|soup/.test(x.key) && run.hp >= run.max && !(x.once && inn[x.key]) ? "체력이 가득해요" : x.text(run)) + "</span><em>" + (x.once && inn[x.key] ? "묵었어요" : x.price ? "엽전 " + x.price : "공짜") + "</em></button>";
-    }).join("") + '</div><div class="acts">' + btn("leave", "길을 나서기", { focus: true }) + "</div>");
+  /* ---------- 조작 ---------- */
+  var CODE = { ArrowLeft: "l", KeyA: "l", ArrowRight: "r", KeyD: "r", ArrowUp: "u", KeyW: "u", ArrowDown: "d", KeyS: "d" };
+  function input() {
+    var x = (keys.r ? 1 : 0) - (keys.l ? 1 : 0), y = (keys.d ? 1 : 0) - (keys.u ? 1 : 0); if (x || y) { var m = Math.hypot(x, y); return [x / m, y / m]; }
+    if (!stick) return [0, 0]; if (stick.mouse) { var a = stick.x - innerWidth / 2, b = stick.y - innerHeight / 2, d = Math.hypot(a, b); return d < 14 ? [0, 0] : [a / d, b / d]; }
+    var dx = stick.x - stick.ox, dy = stick.y - stick.oy, q = Math.hypot(dx, dy); if (q > 52) { stick.ox = stick.x - dx / q * 52; stick.oy = stick.y - dy / q * 52; } return q < 7 ? [0, 0] : [dx / q * Math.min(1, q / 34), dy / q * Math.min(1, q / 34)];
   }
-  function eventView(id) {
-    var e = D.EVENTS.filter(function (x) { return x.id === id; })[0];
-    show("<h2>" + e.name + "</h2><p>" + e.text + '</p><div class="picks">' + e.picks.map(function (p, i) { var ok = !p.need || p.need(run); return '<button type="button" class="card" data-act="event" data-v="' + id + ":" + i + '"' + (ok ? "" : " disabled") + "><b>" + p.label + "</b>" + (ok ? p.hint ? "<span>" + p.hint + "</span>" : "" : "<span>" + p.why + "</span>") + "</button>"; }).join("") + "</div>", ".card:not(:disabled)");
-  }
+  view.addEventListener("pointerdown", function (e) { if (mode !== "play" || (e.pointerType === "mouse" && e.button)) return; e.preventDefault(); S.wake(); if (stick) return; stick = { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: e.clientX, y: e.clientY, mouse: e.pointerType === "mouse" }; try { view.setPointerCapture(e.pointerId); } catch (x) { /* 없어도 된다 */ } });
+  view.addEventListener("pointermove", function (e) { if (stick && stick.id === e.pointerId) { stick.x = e.clientX; stick.y = e.clientY; } });
+  ["pointerup", "pointercancel"].forEach(function (n) { view.addEventListener(n, function (e) { if (stick && stick.id === e.pointerId) stick = null; }); });
+  view.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+  function fire() { if (mode === "play" && G.ult(g)) { toast(D.CLASSES[g.cls].ult + "!"); } }
+  $("ult").addEventListener("pointerdown", function (e) { e.preventDefault(); fire(); }); $("ult").addEventListener("click", function (e) { if (e.detail === 0) fire(); });
+  document.addEventListener("keydown", function (e) {
+    if (e.ctrlKey || e.metaKey || e.altKey) return; if (CODE[e.code]) { keys[CODE[e.code]] = true; if (mode === "play") e.preventDefault(); return; } if (e.repeat) return;
+    if (e.code === "Space" && mode === "play") { e.preventDefault(); fire(); } else if (e.code === "Escape" || e.code === "KeyP") { if (mode === "play") pause(); else if (mode === "pause") ACT.resume(); }
+    else if (mode === "level" && /^(Digit|Numpad)[1-3]$/.test(e.code)) { var b = panel.querySelectorAll(".card")[+e.code.slice(-1) - 1]; if (b) b.click(); }
+  });
+  document.addEventListener("keyup", function (e) { if (CODE[e.code]) keys[CODE[e.code]] = false; });
+  window.addEventListener("blur", function () { keys = {}; stick = null; pause(); }); document.addEventListener("visibilitychange", function () { if (document.hidden) pause(); });
+  // 카드에서 방향키로 옮겨 다니기
+  panel.addEventListener("keydown", function (e) { var d = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key]; if (!d) return; var l = Array.prototype.slice.call(panel.querySelectorAll("button:not(:disabled)")), i = l.indexOf(document.activeElement); if (i < 0) return; e.preventDefault(); l[(i + d + l.length) % l.length].focus(); });
 
   var ACT = {
     job: function (v) { chosen = v; title(); var f = panel.querySelector('[data-v="' + v + '"]'); if (f) f.focus({ preventScroll: true }); },
-    start: function () { if (save.run && !confirm("하던 여정이 지워져요. 새로 떠날까요?")) return; save.last = chosen; run = R.start(chosen); map(); },
-    again: function () { chosen = run ? run.cls : chosen; run = R.start(chosen); map(); },
-    resume: function () { run = JSON.parse(JSON.stringify(save.run)); chosen = run.cls; map(); },
-    home: title, map: map,
-    road: function (v) { road(+v); }, skill: useSkill,
-    eat: function () { if (!busy && B.eat(battle)) playLog(); },
-    give: function () { if (!busy && B.give(battle)) playLog(); },
-    grow: function (v) { R.grow(run, v); picksLeft--; bars(); if (picksLeft > 0) growView("", ""); else { R.next(run); map(); } },
-    buy: function (v) { var x = R.INN[+v]; if (run.coin < x.price || (x.once && inn[x.key])) return; run.coin -= x.price; inn[x.key] = true; x.run(run); bars(); innView(x.key === "sleep" ? "푹 잤어요." : x.key === "smith" ? "쇠망치 소리가 경쾌해요." : "맛있겠다!"); },
-    leave: function () { R.next(run); map(); },
-    event: function (v) { var p = v.split(":"), e = D.EVENTS.filter(function (x) { return x.id === p[0]; })[0], c = e.picks[+p[1]]; if (c.need && !c.need(run)) return; run.seen.push(e.id); var text = c.run(run, Math.random); R.next(run); keep(); bars(); show("<h2>" + e.name + '</h2><p class="out">' + text + '</p><div class="acts">' + btn("map", "다음 고개로", { focus: true }) + "</div>"); }
+    start: start, again: function () { chosen = g.cls; hard = !!g.hard; start(); }, home: title, resume: function () { panel.hidden = true; mode = "play"; S.wake(); S.music(true, !!g.boss); view.focus({ preventScroll: true }); },
+    pick: function (v) { if (performance.now() - openAt < 220) return; if (!G.pick(g, v)) return; S.play({ t: "pick" }); if (g.state === "level") { eat(); levelUp(); } else { panel.hidden = true; mode = "play"; view.focus({ preventScroll: true }); } hudding(); }
   };
-  panel.addEventListener("click", function (e) { var b = e.target.closest("[data-act]"); if (!b || b.disabled) return; SO.wake(); if (b.dataset.act !== "skill") SO.play({ t: "pick" }); ACT[b.dataset.act](b.dataset.v); });
-  document.addEventListener("keydown", function (e) { if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return; var n = "1234".indexOf(e.key); if (n < 0 || !e.key) return; var list = panel.querySelectorAll(".skill, .road, .grow .card, .picks .card"); if (list[n] && !list[n].disabled) list[n].click(); });
-  $("mute").addEventListener("click", function () { save.muted = !save.muted; store(); sound(); if (!save.muted) SO.wake(); });
-  function sound() { SO.mute(save.muted); $("mute").setAttribute("aria-pressed", save.muted); $("mute").setAttribute("aria-label", save.muted ? "소리 켜기" : "소리 끄기"); }
+  panel.addEventListener("click", function (e) { var b = e.target.closest("[data-act]"); if (!b) return; S.wake(); ACT[b.dataset.act](b.dataset.v); });
+  panel.addEventListener("change", function (e) { if (e.target.id === "hot") hard = e.target.checked; });
+  $("pause").addEventListener("click", pause); $("mute").addEventListener("click", function () { save.muted = !save.muted; store(); sound(); if (!save.muted) S.wake(); });
+  function sound() { S.mute(save.muted); $("mute").setAttribute("aria-pressed", save.muted); $("mute").setAttribute("aria-label", save.muted ? "소리 켜기" : "소리 끄기"); }
 
-  /* ---------- 그리기 ---------- */
+  /* ---------- 시간 ---------- */
   function tick(now) {
-    var dt = Math.min(.05, (now - last) / 1000 || 0), w = Math.round(view.clientWidth * Math.min(3, window.devicePixelRatio || 1)); last = now;
-    if (w && view.width !== w) { view.width = w; view.height = Math.round(w * SC.H / SC.W); }
-    ctx.setTransform(view.width / SC.W, 0, 0, view.width / SC.W, 0, 0); SC.frame(ctx, dt); requestAnimationFrame(tick);
+    var dt = Math.min(.1, (now - last) / 1000 || 0); last = now; var size = R.fit(innerWidth, innerHeight); advance(dt, size);
+    var o = g || demo; if (o) R.frame(o, mode === "pause" ? 0 : dt, mode === "title" ? (innerWidth > 860 ? { x: .5 + 240 / innerWidth, y: .5 } : { x: .5, y: .17 }) : null);
+    if (mode === "play" && stick && !stick.mouse) knob(true); else knob(false); requestAnimationFrame(tick);
   }
-  var calm = window.matchMedia("(prefers-reduced-motion: reduce)"); SC.setCalm(calm.matches); calm.addEventListener("change", function () { SC.setCalm(calm.matches); });
-  sound(); title(); requestAnimationFrame(tick);
-  window.PLAY = { run: function () { return run; }, battle: function () { return battle; }, busy: function () { return busy; } }; // 시험용
+  function advance(dt, size) {
+    var n = 0;
+    if (mode === "title" && demo) { demo.view = size; demo.hero.hp = demo.hero.max; acc += dt; while (acc >= STEP && n++ < 6) { acc -= STEP; if (demo.state === "level") G.pick(demo, (demo.choices.filter(function (c) { return c.id === D.CLASSES[demo.cls].own; })[0] || demo.choices[0]).key); if (demo.t > 85) { var c = demo.cls; demo = G.create(c, null); demo.view = size; } G.step(demo, STEP, Math.cos(demo.t * .55) * .55, Math.sin(demo.t * .55) * .55); } eat(); }
+    if (mode === "play") {
+      g.view = size; if (slow > 0) { slow -= dt; dt *= .25; } acc += dt; while (acc >= STEP && n++ < 7) { acc -= STEP; var v = input(); G.step(g, STEP, v[0], v[1]); if (g.state !== "play") break; } if (n > 6) acc = 0;
+      eat(); hudding(); if (g.state === "level") levelUp(); else if (g.state !== "play") { mode = "dying"; hudding(); setTimeout(finish, 900); }
+    }
+    if (toastT > 0 && mode !== "pause") { toastT -= dt; if (toastT <= 0) $("toast").classList.remove("on"); }
+  }
+  function knob(on) { var k = $("stick"); if (put("stick", on)) k.hidden = !on; if (on) { k.style.transform = "translate(" + stick.ox + "px," + stick.oy + "px)"; k.firstChild.style.transform = "translate(" + (stick.x - stick.ox) + "px," + (stick.y - stick.oy) + "px)"; } }
+  var calm = window.matchMedia("(prefers-reduced-motion: reduce)"); R.setCalm(calm.matches); calm.addEventListener("change", function () { R.setCalm(calm.matches); });
+  R.init(view); sound(); paint($("ult")); title(); requestAnimationFrame(tick);
+  window.PLAY = { g: function () { return g; }, mode: function () { return mode; }, demo: function () { return demo; }, advance: function (dt) { advance(dt, g ? g.view : demo.view); } }; // 시험용
 })();

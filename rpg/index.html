@@ -1,32 +1,35 @@
 <!doctype html>
 <!--
-  열두 고개 — 직업이 다섯인 턴제 RPG
-  자료 js/data.js → 싸움 규칙 js/battle.js, 여정 js/run.js (둘 다 화면을 모름) → 그림 js/sprites.js · js/scene.js, 소리 js/sound.js → 화면 js/main.js
-  핵심: 운을 싸움 밖으로 뺌. 버튼에 적힌 숫자가 그대로 나오고, 적이 다음에 할 일도 미리 보임. 운은 갈림길과 성장에만 있음
+  31 열두 고개(실시간) — 몰려오는 적을 쓸어버리는 게임. 직업 다섯
+  자료 js/data.js → 규칙 js/game.js(화면을 모름) → 그림 js/sprites.js · js/draw.js, 소리 js/sound.js → 화면과 조작 js/main.js
+  핵심: 조작은 '움직이기' 하나. 공격은 저절로, 고르는 재미는 단계가 오를 때마다. 한 판 6분, 고개마다 30초
 -->
 <html lang="ko">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>열두 고개</title>
-  <meta name="description" content="무사, 궁수, 도사, 의원, 광대. 호랑이가 지키는 열두 고개를 넘는 턴제 RPG.">
+  <meta name="description" content="움직이기만 하면 공격은 저절로. 무사, 궁수, 도사, 의원, 광대로 6분을 버티고 호랑이를 잡으세요.">
   <meta name="theme-color" content="#17493f">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%23bfe3dc'/><circle cx='11' cy='5' r='3' fill='%23e0402f'/><path d='M0 16L6 5l6 11z' fill='%232f8f83'/></svg>">
   <link rel="preload" href="fonts/Galmuri11-Bold.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/style.css?v=2">
 </head>
 <body>
-  <main class="game">
-    <header class="top">
-      <svg id="ridge" viewBox="0 0 288 32" role="img" preserveAspectRatio="xMinYMid meet"></svg>
-      <p id="bag"></p>
+  <canvas id="view" tabindex="-1" aria-label="게임 화면"></canvas>
+  <div id="hud" hidden>
+    <div id="xp"><i></i></div>
+    <div class="row"><p class="lv"><b id="lv">1</b>단계</p><svg id="ridge" viewBox="0 0 168 22" role="img"></svg><p id="time">0:00</p><p class="kills"><b id="kills">0</b><span>처치</span></p>
       <button type="button" id="mute" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 8v4h3l4 3.5v-11L6 8z"/><path class="on" d="M13 7.3a4 4 0 0 1 0 5.4M15.3 5a7.2 7.2 0 0 1 0 10"/><path class="off" d="M13 8l4 4M17 8l-4 4"/></svg></button>
-    </header>
-    <div class="stage"><canvas id="view" aria-hidden="true"></canvas><div id="bars"></div></div>
-    <section class="panel" id="panel"></section>
-  </main>
+      <button type="button" id="pause" aria-label="잠깐 멈추기"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 5v10M13 5v10"/></svg></button></div>
+    <ul id="kit"></ul>
+    <div id="boss" hidden><b></b><div><i></i></div></div>
+    <p id="toast" role="status"></p>
+    <button type="button" id="ult"><canvas class="pic" data-pic="bolt" aria-hidden="true"></canvas><span>필살기</span></button>
+    <div id="stick" hidden><i></i></div>
+  </div>
+  <section id="panel" class="panel" hidden></section>
   <noscript><p>게임을 하려면 브라우저에서 자바스크립트를 켜 주세요.</p></noscript>
-  <script src="js/data.js"></script><script src="js/battle.js"></script><script src="js/run.js"></script>
-  <script src="js/sprites.js"></script><script src="js/scene.js"></script><script src="js/sound.js"></script><script src="js/main.js"></script>
+  <script src="js/data.js?v=2"></script><script src="js/game.js?v=2"></script><script src="js/sprites.js?v=2"></script><script src="js/draw.js?v=2"></script><script src="js/sound.js?v=2"></script><script src="js/main.js?v=2"></script>
 </body>
 </html>
