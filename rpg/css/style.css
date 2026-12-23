@@ -1,12 +1,12 @@
-/* 단청: 뇌록(짙은 초록), 흰 회벽, 붉은 석간주, 노랑. 글자는 먹색 */
-@font-face { font-family: Galmuri; src: url("../fonts/Galmuri11-Bold.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
-:root { --green: #17493f; --green-2: #2f7d6b; --wall: #f4f8f3; --ink: #1f2430; --ink-2: #4c5667; --line: #b9cdc3; --red: #c93a2d; --gold: #f0b83c; --blue: #2f5fa8; --sans: Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif; --dot: Galmuri, var(--sans); --t: env(safe-area-inset-top, 0px); --b: env(safe-area-inset-bottom, 0px); }
+/* 민화: 한지, 먹, 석간주(붉은색), 쪽빛, 치자(노랑). 글씨는 붓글씨 연성체 */
+@font-face { font-family: YeonSung; src: url("../fonts/YeonSung.woff2") format("woff2"); font-display: swap; }
+:root { --green: #dccba0; --green-2: #4f8a6e; --wall: #f3ead2; --ink: #241d1a; --ink-2: #5e5144; --line: #cdbb92; --red: #b8372a; --gold: #e8b93e; --blue: #2f5c8a; --sans: Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif; --dot: YeonSung, var(--sans); --t: env(safe-area-inset-top, 0px); --b: env(safe-area-inset-bottom, 0px); }
 * { box-sizing: border-box; }
 html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
-body { margin: 0; background: #a5cf7c; color: var(--ink); font: 400 1rem/1.5 var(--sans); word-break: keep-all; overflow-wrap: anywhere; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+body { margin: 0; background: #efe5ca; color: var(--ink); font: 400 1rem/1.5 var(--sans); word-break: keep-all; overflow-wrap: anywhere; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
 h1, h2, h3, p, ul, dl, dd { margin: 0; padding: 0; } ul { list-style: none; } [hidden] { display: none !important; }
 button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; } :focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
-#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; } .pic { image-rendering: pixelated; flex: none; }
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; } .pic { flex: none; }
 
 #hud { position: fixed; inset: 0; pointer-events: none; font-family: var(--dot); color: #fff; } #hud button { pointer-events: auto; }
 #xp { height: calc(12px + var(--t)); padding-top: var(--t); background: var(--ink); } #xp i { display: block; height: 9px; background: var(--gold); }
@@ -34,9 +34,31 @@ h1 { font: 400 2.75rem/1.15 var(--dot); color: var(--red); } h2 { font: 400 1.5r
 .dealt { display: grid; gap: .3rem; margin-top: .4rem; } .dealt li { display: grid; grid-template-columns: 28px 6.2rem 1fr 3rem; align-items: center; gap: .5rem; } .dealt .pic { width: 28px; height: 28px; padding: 2px; background: var(--green); } .dealt i { height: 12px; background: #dbe6df; } .dealt u { display: block; height: 100%; background: var(--green-2); } .dealt b { text-align: right; font: 400 1rem var(--dot); }
 
 @media (max-width: 860px) { .title { left: 0; right: 0; top: auto; bottom: 0; transform: none; width: auto; max-height: 76dvh; border-width: 3px 0 0; padding: .8rem 1rem calc(1rem + var(--b)); } .title .kit { grid-template-columns: 1fr 1fr; } }
-@media (max-width: 34rem) { .row { gap: .5rem; padding-left: .5rem; } #ridge { width: 100px; } .kills span { display: none; } .kills::before { content: "처치 "; font-size: .8rem; color: #cfe6da; } h1 { font-size: 2.06rem; } .title .sum { margin-top: .6rem; } .title .kit .pic { display: none; } .jobs { margin-top: .6rem; } .level { top: auto; bottom: calc(.75rem + var(--b)); transform: translateX(-50%); } .card kbd { display: none; } .score { gap: .2rem 1.3rem; } #boss { width: 72vw; top: calc(104px + var(--t)); } .end .acts > *, .pause .acts > * { flex: 1 1 auto; } }
+@media (max-width: 34rem) { .row { gap: .5rem; padding-left: .5rem; } #ridge { width: 100px; } .kills span { display: none; } .kills::before { content: "처치 "; } h1 { font-size: 2.06rem; } .title .sum { margin-top: .6rem; } .title .kit .pic { display: none; } .jobs { margin-top: .6rem; } .level { top: auto; bottom: calc(.75rem + var(--b)); transform: translateX(-50%); } .card kbd { display: none; } .score { gap: .2rem 1.3rem; } #boss { width: 72vw; top: calc(104px + var(--t)); } .end .acts > *, .pause .acts > * { flex: 1 1 auto; } }
 @media (max-height: 480px) and (orientation: landscape) { .title { max-height: calc(100dvh - 1rem); } .cards { grid-template-columns: repeat(3, 1fr); } .panel.level { width: calc(100vw - 1.5rem); } .card kbd { display: none; } }
 @media (hover: none) { .how { display: none; } }
 @media (prefers-reduced-motion: reduce) { #toast { transition: none; } }
-.title .acts { position: sticky; bottom: -1.25rem; margin-bottom: -.4rem; padding: .4rem 0; background: var(--wall); }
-@media (max-width: 860px) { .title .acts { bottom: calc(-1rem - var(--b)); } .title .kit li { align-items: flex-start; } }
+@media (max-width: 860px) { .title .kit li { align-items: flex-start; } }
+
+/* ---------- 민화 옷: 위쪽 띠는 한지, 안내판은 족자 ---------- */
+#hud { color: var(--ink); } .row { background: var(--wall) var(--paper); } .row p { font-size: 1.15rem; } .lv b { color: var(--red); font-size: 1.45rem; } #time { font-size: 1.45rem !important; } .kills span, .kills::before { color: var(--ink-2); font-size: 1rem; } .row button { color: var(--ink); } .row button:focus-visible { outline-color: var(--blue); }
+#ridge path { fill: #d8c79c; stroke: var(--ink); stroke-width: 1.2; stroke-linejoin: round; } #ridge .past { fill: #6fa386; } #ridge .now { fill: var(--red); }
+#xp { background: #cbb98c; border-bottom: 3px solid var(--ink); } #xp i { background: var(--blue); }
+#kit li { width: 34px; height: 34px; background: var(--wall); border: 1.5px solid var(--ink); } #kit .pic { width: 27px; height: 27px; } #kit b { color: var(--ink); font-size: 1rem; line-height: 1; bottom: -1px; text-shadow: 0 0 2px #fff8e6, 0 0 2px #fff8e6, 0 0 3px #fff8e6; }
+#boss b { color: #fff6e2; font-size: 1.25rem; } #boss div { background: #d8c79c; } #boss i { background: var(--red); }
+#toast b { background: var(--ink); color: #fbf4e2; font-size: 2.1rem; line-height: 1.35; } #toast span { background: var(--red); color: #fff6e2; font-size: 1.2rem; }
+#ult { background: linear-gradient(to top, var(--gold) var(--p, 0%), #d8c79c var(--p, 0%)); opacity: 1; } #ult:not(.ready) { opacity: .85; } #ult:not(.ready) span { color: var(--ink); } #ult span { font-size: 1.05rem; line-height: 1; } #ult .pic { width: 38px; height: 38px; } #ult.ready { box-shadow: 0 0 0 4px #fbf4e2, 0 0 0 7px var(--red); }
+#stick { border-color: rgba(36, 29, 26, .6); background: rgba(36, 29, 26, .1); } #stick i { background: rgba(251, 244, 226, .92); }
+.panel { background: var(--wall) var(--paper); border: 2px solid var(--ink); border-block: 0; padding-block: 1.9rem 2rem; box-shadow: inset 0 12px var(--blue), inset 0 15px var(--ink), inset 0 18px var(--gold), inset 0 20px var(--ink), inset 0 -12px var(--blue), inset 0 -15px var(--ink), inset 0 -18px var(--gold), inset 0 -20px var(--ink); }
+h1 { font-size: 3.6rem; line-height: 1; } h2 { font-size: 2rem; line-height: 1.2; } .head { display: flex; align-items: center; gap: .75rem; } .head > div { flex: 1; } .head .pic { width: 128px; height: 128px; }
+.jobs button, .card, .sub { background: #fdf8ea; } .jobs b { font-size: 1.35rem; line-height: 1.15; } .jobs .pic { width: 56px; height: 56px; } .kit .pic, .dealt .pic, .card .pic, .card.thing .pic, .card.evo .pic { background: none; padding: 0; } .kit .pic { width: 40px; height: 40px; }
+.card { min-height: 84px; } .card:hover, .sub:hover { background: #fff1cd; } .card .pic { width: 60px; height: 60px; } .card b { font-size: 1.5rem; line-height: 1.2; } .card.thing { background: #eaf0ea; } .card.evo { background: #ffe39a; }
+.title .go { font-size: 1.75rem; line-height: 1.2; } .score dd { font-size: 1.9rem; line-height: 1.15; } .dealt b { font-size: 1.2rem; } .dealt i { background: #dccba0; }
+@media (max-width: 860px) { .title { padding-block: 1.7rem calc(1.7rem + var(--b)); border: 0; } }
+@media (max-width: 34rem) { h1 { font-size: 2.6rem; } .head .pic { width: 92px; height: 92px; } .jobs .pic { width: 50px; height: 50px; } .row p { font-size: 1.05rem; } .kills::before { font-size: .95rem; } }
+#ult { background: linear-gradient(to top, var(--red) var(--p, 0%), #d8c79c var(--p, 0%)); } #ult.ready span { color: #fff6e2; }
+.jobs .pic { max-width: 100%; height: auto; aspect-ratio: 1; }
+@media (max-width: 860px) { .title { max-height: calc(100dvh - 5.5rem); } }
+@media (max-height: 700px) { .title .kit, .title .how { display: none; } .title .acts { margin-top: .6rem; } .hot { margin-top: .2rem; } }
+@media (max-height: 480px) { .title { max-height: 100dvh; padding-block: 1.5rem; } .head .pic { width: 64px; height: 64px; } h1 { font-size: 2.2rem; } .title .sum { margin-top: .4rem; } .jobs { margin-top: .4rem; } .jobs .pic { width: 40px; } .jobs button { padding: .1rem 0 0; } .title .acts { margin-top: .4rem; } }
+@media (max-width: 340px) { .head .pic { width: 70px; height: 70px; } }

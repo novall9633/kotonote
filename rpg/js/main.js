@@ -1,7 +1,7 @@
 /* 화면과 조작. 손가락(또는 마우스)으로 끌거나 방향키로 움직이고, 고를 때는 게임이 멈춘다 */
 (function () {
   "use strict";
-  var D = window.DATA, G = window.GAME, R = window.DRAW, S = window.SOUND, SP = window.SPRITES, KEY = "passes-horde-v1", STEP = 1 / 60;
+  var D = window.DATA, G = window.GAME, R = window.DRAW, S = window.SOUND, A = window.ART, KEY = "passes-horde-v1", STEP = 1 / 60;
   function $(i) { return document.getElementById(i); }
   var view = $("view"), panel = $("panel"), hud = $("hud"), save = load(), chosen = save.last || "musa", hard = false, g = null, demo = null, mode = "title", last = 0, acc = 0, slow = 0, keys = {}, stick = null, openAt = 0, shown = {}, toastT = 0;
 
@@ -12,7 +12,7 @@
   }
   function store() { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) { /* 저장이 막혀도 놀 수 있다 */ } }
   function pic(id, cls) { return '<canvas class="pic ' + (cls || "") + '" data-pic="' + id + '" aria-hidden="true"></canvas>'; }
-  function paint(el) { el.querySelectorAll("[data-pic]").forEach(function (c) { var s = SP.get(c.dataset.pic); c.width = s.width; c.height = s.height; c.getContext("2d").drawImage(s, 0, 0); }); }
+  function paint(el) { el.querySelectorAll("[data-pic]").forEach(function (c) { A.fit(c, c.dataset.pic, el.id === "kit" ? 64 : c.dataset.pic === "tiger" ? 320 : 144); }); }
   function open_(cls, html) { panel.className = "panel " + cls; panel.innerHTML = html; panel.hidden = false; paint(panel); panel.scrollTop = 0; stick = null; openAt = performance.now(); var f = panel.querySelector("[data-focus]"); if (f) f.focus({ preventScroll: true }); }
   function btn(act, label, cls, focus) { return '<button type="button" class="' + (cls || "go") + '" data-act="' + act + '"' + (focus ? " data-focus" : "") + ">" + label + "</button>"; }
   function clockText(t) { t = Math.floor(t); return Math.floor(t / 60) + ":" + ("0" + t % 60).slice(-2); }
@@ -21,7 +21,7 @@
   function title() {
     mode = "title"; g = null; hud.hidden = true; S.music(false); R.clear(); demo = G.create(chosen, null); demo.view = R.fit(innerWidth, innerHeight);
     var c = D.CLASSES[chosen], won = D.ORDER.some(function (k) { return save.best[k] && save.best[k].win; }); if (!won) hard = false;
-    open_("title", '<h1>열두 고개</h1><p class="lead">움직이기만 하면 돼요. 공격은 저절로 나가요. 6분을 버티고 호랑이를 잡으세요.</p><div class="jobs" role="group" aria-label="직업 고르기">' + D.ORDER.map(function (k) { var b = save.best[k]; return '<button type="button" data-act="job" data-v="' + k + '" aria-pressed="' + (k === chosen) + '">' + pic(k) + "<b>" + D.CLASSES[k].name + "</b><small>" + (!b ? "&nbsp;" : b.hot ? "매운맛 완주" : b.win ? "완주" : b.pass + "고개") + "</small></button>"; }).join("") + '</div><p class="sum">' + c.sum + '</p><ul class="kit"><li>' + pic(c.own) + "<span><b>" + D.WEAPONS[c.own].name + "</b>" + D.WEAPONS[c.own].text(1) + "</span></li><li>" + pic("bolt") + "<span><b>필살기: " + c.ult + "</b>" + c.ultSum + "</span></li></ul>" + (won ? '<label class="hot"><input type="checkbox" id="hot"' + (hard ? " checked" : "") + "> 매운맛 <small>적이 더 많고, 튼튼하고, 아파요</small></label>" : "") + '<div class="acts">' + btn("start", "시작하기", "go", true) + '</div><p class="how">손가락이나 마우스로 끌기, 또는 방향키. 필살기는 스페이스</p>');
+    open_("title", '<div class="head"><div><h1>열두 고개</h1><p class="lead">움직이기만 하면 돼요. 공격은 저절로 나가요. 6분을 버티고 호랑이를 잡으세요.</p></div>' + pic("tiger") + '</div><div class="jobs" role="group" aria-label="직업 고르기">' + D.ORDER.map(function (k) { var b = save.best[k]; return '<button type="button" data-act="job" data-v="' + k + '" aria-pressed="' + (k === chosen) + '">' + pic(k) + "<b>" + D.CLASSES[k].name + "</b><small>" + (!b ? "&nbsp;" : b.hot ? "매운맛 완주" : b.win ? "완주" : b.pass + "고개") + "</small></button>"; }).join("") + '</div><p class="sum">' + c.sum + '</p><ul class="kit"><li>' + pic(c.own) + "<span><b>" + D.WEAPONS[c.own].name + "</b>" + D.WEAPONS[c.own].text(1) + "</span></li><li>" + pic("bolt") + "<span><b>필살기: " + c.ult + "</b>" + c.ultSum + "</span></li></ul>" + (won ? '<label class="hot"><input type="checkbox" id="hot"' + (hard ? " checked" : "") + "> 매운맛 <small>적이 더 많고, 튼튼하고, 아파요</small></label>" : "") + '<div class="acts">' + btn("start", "시작하기", "go", true) + '</div><p class="how">손가락이나 마우스로 끌기, 또는 방향키. 필살기는 스페이스</p>');
   }
   function start() { save.last = chosen; store(); g = G.create(chosen, null, hard); g.view = R.fit(innerWidth, innerHeight); demo = null; mode = "play"; panel.hidden = true; panel.innerHTML = ""; hud.hidden = false; shown = {}; $("kit").innerHTML = ""; R.clear(); acc = 0; slow = 0; S.wake(); S.music(true); view.focus({ preventScroll: true }); eat(); hudding(); }
   function levelUp() {
@@ -90,7 +90,7 @@
 
   /* ---------- 시간 ---------- */
   function tick(now) {
-    var dt = Math.min(.1, (now - last) / 1000 || 0); last = now; var size = R.fit(innerWidth, innerHeight); advance(dt, size);
+    var dt = Math.min(.1, (now - last) / 1000 || 0); last = now; var size = R.fit(innerWidth, innerHeight); R.warm(mode === "play" ? 3 : 8); advance(dt, size);
     var o = g || demo; if (o) R.frame(o, mode === "pause" ? 0 : dt, mode === "title" ? (innerWidth > 860 ? { x: .5 + 240 / innerWidth, y: .5 } : { x: .5, y: .17 }) : null);
     if (mode === "play" && stick && !stick.mouse) knob(true); else knob(false); requestAnimationFrame(tick);
   }
@@ -105,6 +105,6 @@
   }
   function knob(on) { var k = $("stick"); if (put("stick", on)) k.hidden = !on; if (on) { k.style.transform = "translate(" + stick.ox + "px," + stick.oy + "px)"; k.firstChild.style.transform = "translate(" + (stick.x - stick.ox) + "px," + (stick.y - stick.oy) + "px)"; } }
   var calm = window.matchMedia("(prefers-reduced-motion: reduce)"); R.setCalm(calm.matches); calm.addEventListener("change", function () { R.setCalm(calm.matches); });
-  R.init(view); sound(); paint($("ult")); title(); requestAnimationFrame(tick);
+  R.init(view); document.documentElement.style.setProperty("--paper", "url(" + R.paper() + ")"); sound(); paint($("ult")); title(); requestAnimationFrame(tick);
   window.PLAY = { g: function () { return g; }, mode: function () { return mode; }, demo: function () { return demo; }, advance: function (dt) { advance(dt, g ? g.view : demo.view); } }; // 시험용
 })();
