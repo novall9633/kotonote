@@ -78,6 +78,11 @@
       P("M46-24L20-70Q48-104 84-74Z", "#fbf3df"); L("M46-24L31-82M46-24L46-88M46-24L62-87M46-24L74-80", 1.6); L("M26-72Q48-94 78-73", 4, RED); D(38, -67, 3.4, 3.4, BLUE); D(52, -70, 3.4, 3.4, JADE); E(45, -23, 6, 6, SKIN, { shade: 0, w: 2.4 });
     }],
 
+    granny: [48, 142, function () {
+      person("#d9a08a", { belt: W, sleeve: "#f0dcae", back: function () { L("M52-58Q46-68 40-60M52-58L56 0", 5, BR); } });
+      P("M-26-68C-30-100 32-100 28-70Q14-86 0-84T-26-68Z", "#d3cfc6", { shade: "rgba(90,80,80,.3)" }); E(-22, -92, 10, 9, "#d3cfc6"); L("M-38-95L-8-88", 3.4, JADE); L("M-6-74Q2-79 9-75M16-76Q22-79 26-74", 2, "#8f8c86"); L("M-3-55Q-6-51-4-48M24-56Q27-52 25-49", 1.4);
+    }],
+
     /* ---------- 적: 모두 왼쪽을 본다 ---------- */
     egg: [48, 98, function () {
       E(-10, -3, 8, 4.6, "#eadfc6", { w: 2.4 }); E(11, -3, 8, 4.6, "#eadfc6", { w: 2.4 }); L("M-26-34Q-38-38-42-52M26-34Q36-28 42-34", 5);
@@ -178,6 +183,9 @@
     coin2: [18, 60, function () { E(0, -27, 23, 23, RED, { w: 4.4 }); P("M-7-34H7V-20H-7Z", "#f3e3bd", { w: 3.2, shade: 0 }); }],
 
     /* ---------- 나무 · 돌 · 꽃 ---------- */
+    gat: [32, 100, function () { L("M-20-34Q-24-14-6-4M20-34Q24-14 6-4", 2.6); D(0, -3, 4, 4, RED); P("M-22-48L-18-88Q0-98 18-88L22-48Z", BLK, { shade: 0 }); P("M-52-42Q0-66 52-42Q0-20-52-42Z", "#3a3433", { shade: 0 }); L("M-22-52Q0-60 22-52", 4.4, OCH); }],
+    robe: [32, 100, function () { P("M-14-88Q0-80 14-88L30-80L50-34L32-26L26-48L34-4Q0 6-34-4L-26-48L-32-26L-50-34L-30-80Z", BLUE); P("M-14-88Q-4-60 12-46L16-54Q4-66 14-88Q0-78-14-88Z", W, { shade: 0, w: 2.4 }); P("M-27-50Q0-42 27-50L28-41Q0-32-28-41Z", RED, { shade: 0, w: 2.6 }); L("M4-38Q8-22 6-6M-14-34L-18-6", 2.2); }],
+    charm: [32, 100, function () { L("M0-98Q-12-88 0-80Q12-88 0-98", 3.4, RED); P("M-20-80Q0-90 20-80Q26-66 14-58Q0-66-14-58Q-26-66-20-80Z", GOLD, { w: 3 }); E(0, -46, 14, 14, LJADE, { w: 3 }); D(0, -46, 4.4, 4.4, W); L("M-3-32L-8-2M0-32V0M3-32L8-2M-6-30L-15-6M6-30L15-6", 3.4, RED); }],
     pine: [64, 190, function () { P("M-10 0Q10-40-6-72Q-22-104 0-150L10-146Q-2-108 12-76Q28-40 14 0Z", "#a8623f"); L("M-2-20Q4-14 10-20M-2-44Q4-38 12-44M-8-72Q0-66 6-72M-8-104Q-2-98 4-104", 2, "#5c3422"); L("M2-88Q26-92 44-104M-6-100Q-28-104-44-120", 7, "#a8623f"); [[0, -150, 50, 20], [48, -112, 38, 16], [-48, -126, 40, 17], [8, -122, 40, 15]].forEach(function (p) { E(p[0], p[1], p[2], p[3], "#4d8068", { shade: "rgba(10,50,45,.5)" }); for (var i = -4; i <= 4; i++) L("M" + (p[0] + i * 3) + " " + (p[1] + p[3] * .7) + "L" + (p[0] + i * p[2] * .21) + " " + (p[1] - p[3] * .75 + Math.abs(i) * 2), 1.7, "#21463b"); }); }],
     maple: [64, 190, function () { P("M-9 0Q0-40-6-84L-26-116L-20-120L0-96L16-124L23-120L8-82Q4-40 12 0Z", "#7c5138"); P("M-58-96Q-78-112-60-130Q-64-154-38-154Q-26-178 2-168Q30-180 42-156Q68-154 62-130Q78-110 56-98Q44-82 24-94Q4-80-16-94Q-42-80-58-96Z", "#d4683a", { shade: "rgba(140,20,20,.5)" }); [[-40, -124], [-14, -144], [16, -148], [40, -126], [4, -116], [-22, -106], [28, -106]].forEach(function (p, i) { L("M" + (p[0] - 7) + " " + (p[1] + 2) + "L" + p[0] + " " + (p[1] - 6) + "L" + (p[0] + 7) + " " + (p[1] + 2) + "M" + p[0] + " " + (p[1] - 6) + "V" + (p[1] + 7), 2.6, i % 2 ? CRIM : "#f0b050"); }); L("M-20-118L0-96M16-122L6-90", 3); }],
     snowpine: [64, 190, function () { ART.pine[2](); [[0, -160, 46, 11], [48, -120, 34, 8], [-48, -134, 36, 9]].forEach(function (p) { P("M" + (p[0] - p[2]) + " " + (p[1] + 4) + "Q" + (p[0] - p[2] * .5) + " " + (p[1] - p[3] * 1.4) + " " + p[0] + " " + (p[1] - p[3]) + "Q" + (p[0] + p[2] * .6) + " " + (p[1] - p[3] * 1.3) + " " + (p[0] + p[2]) + " " + (p[1] + 4) + "Q" + (p[0] + p[2] * .5) + " " + (p[1] + p[3] * .3) + " " + p[0] + " " + (p[1] + p[3] * .8) + "Q" + (p[0] - p[2] * .5) + " " + (p[1] + p[3] * .2) + " " + (p[0] - p[2]) + " " + (p[1] + 4) + "Z", "#fdfbf4", { w: 2.8, shade: "rgba(90,120,150,.3)" }); }); }],
@@ -196,7 +204,11 @@
     var b = bounds(id), k = px / ART[id][1], c = document.createElement("canvas"), x = c.getContext("2d"), l = flip ? -b[2] : b[0]; c.width = Math.ceil((b[2] - b[0]) * k) + 2; c.height = Math.ceil((b[3] - b[1]) * k) + 2; c.ox = -l * k + 1; c.oy = -b[1] * k + 1; c.px = px;
     x.translate(c.ox, c.oy); x.scale(flip ? -k : k, k); render(x, list(id)); if (tint) { x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = "source-in"; x.fillStyle = tint; x.fillRect(0, 0, c.width, c.height); } return c;
   }
+  // 배경처럼 한 번만 그리는 그림. fn에 붓을 넘겨주고 바로 그린다
+  function paint(x, fn) { var keep = cur, l = cur = []; fn({ P: P, L: L, E: E, D: D }); cur = keep; render(x, l); }
+  // 실제로 그려진 높이가 h가 되게 (너무 넓으면 줄인다)
+  function tall(id, h, wide, flip, tint) { var b = bounds(id), k = h / (b[3] - b[1]); if (wide) k = Math.min(k, wide / (b[2] - b[0])); return draw(id, k * ART[id][1], flip, tint); }
   // 안내판과 단추에 쓰는 그림. 네모 칸에 꽉 차게 넣는다
   function fit(c, id, n) { var b = bounds(id), w = b[2] - b[0], h = b[3] - b[1], k = (n - 2) / Math.max(w, h), x = c.getContext("2d"); c.width = c.height = n; x.translate((n - w * k) / 2 - b[0] * k, (n - h * k) / 2 - b[1] * k); x.scale(k, k); render(x, list(id)); }
-  window.ART = { draw: draw, fit: fit, grid: function (id) { return ART[id][0]; }, IDS: Object.keys(ART), INK: INK };
+  window.ART = { draw: draw, paint: paint, tall: tall, fit: fit, grid: function (id) { return ART[id][0]; }, IDS: Object.keys(ART), INK: INK };
 })();

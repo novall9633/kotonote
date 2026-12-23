@@ -1,35 +1,47 @@
 <!doctype html>
 <!--
-  31 열두 고개(실시간) — 몰려오는 적을 쓸어버리는 게임. 직업 다섯
-  자료 js/data.js → 규칙 js/game.js(화면을 모름) → 그림 js/art.js · js/draw.js, 소리 js/sound.js → 화면과 조작 js/main.js
-  핵심: 조작은 '움직이기' 하나. 공격은 저절로, 고르는 재미는 단계가 오를 때마다. 한 판 6분, 고개마다 30초
+  32 열두 고개(키우기) — 저절로 싸우고, 내가 키우는 RPG
+  자료 js/data.js → 규칙 js/game.js(화면을 모름) → 그림 js/art.js · 장면 js/scene.js, 소리 js/sound.js → 화면과 조작 js/main.js
+  핵심: 싸움은 저절로. 내가 하는 일은 두드리기 · 기술 · 보따리 풀기 · 수련 · 동료 키우기. 다 저장되고, 꺼 둬도 벌어 온다
 -->
 <html lang="ko">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>열두 고개</title>
-  <meta name="description" content="움직이기만 하면 공격은 저절로. 무사, 궁수, 도사, 의원, 광대로 6분을 버티고 호랑이를 잡으세요.">
-  <meta name="theme-color" content="#efe5ca">
+  <meta name="description" content="저절로 싸우는 동안 보따리를 풀고 동료를 키우세요. 떡을 지고 열두 고개를 넘는 민화풍 키우기 RPG.">
+  <meta name="theme-color" content="#f3ead2">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%23efe5ca'/><circle cx='11' cy='5' r='3' fill='%23c23b2a'/><path d='M0 16L6 5l6 11z' fill='%234f8a6e'/></svg>">
   <link rel="preload" href="fonts/YeonSung.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/style.css?v=3">
+  <link rel="stylesheet" href="css/style.css?v=4">
 </head>
 <body>
-  <canvas id="view" tabindex="-1" aria-label="게임 화면"></canvas>
-  <div id="hud" hidden>
-    <div id="xp"><i></i></div>
-    <div class="row"><p class="lv"><b id="lv">1</b>단계</p><svg id="ridge" viewBox="0 0 168 22" role="img"></svg><p id="time">0:00</p><p class="kills"><b id="kills">0</b><span>처치</span></p>
-      <button type="button" id="mute" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 8v4h3l4 3.5v-11L6 8z"/><path class="on" d="M13 7.3a4 4 0 0 1 0 5.4M15.3 5a7.2 7.2 0 0 1 0 10"/><path class="off" d="M13 8l4 4M17 8l-4 4"/></svg></button>
-      <button type="button" id="pause" aria-label="잠깐 멈추기"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 5v10M13 5v10"/></svg></button></div>
-    <ul id="kit"></ul>
-    <div id="boss" hidden><b></b><div><i></i></div></div>
-    <p id="toast" role="status"></p>
-    <button type="button" id="ult"><canvas class="pic" data-pic="bolt" aria-hidden="true"></canvas><span>필살기</span></button>
-    <div id="stick" hidden><i></i></div>
+  <div id="app" hidden>
+    <header id="top">
+      <p class="pow"><span>힘</span><b id="pow">0</b></p>
+      <p><canvas class="pic" data-pic="coin" width="1" height="1" aria-hidden="true"></canvas><span class="sr">엽전</span><b id="gold">0</b></p>
+      <p><canvas class="pic" data-pic="cake" width="1" height="1" aria-hidden="true"></canvas><span class="sr">떡</span><b id="rice">0</b></p>
+      <button type="button" id="menu" aria-label="메뉴"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5.5h14M3 10h14M3 14.5h14"/></svg></button>
+    </header>
+    <main id="stage">
+      <canvas id="view" tabindex="0" role="button" aria-label="싸움 장면. 두드리면 앞의 적을 때려요"></canvas>
+      <div id="where"><p><b id="pass"></b><span id="step"></span></p><ol id="waves" aria-hidden="true"><li></li><li></li><li></li></ol></div>
+      <div id="boss" hidden><p><b></b><span></span></p><div class="bar"><i></i></div><div class="bar thin"><i></i></div></div>
+      <button type="button" id="again" hidden>다시 도전</button>
+      <p id="combo" hidden></p>
+      <p id="toast" role="status"></p>
+      <div id="life"><div class="bar"><i></i></div><div class="bar spirit"><i></i></div><p id="lifeText"></p><p id="spiritText">신명</p></div>
+      <div id="talk" hidden><canvas class="face" width="1" height="1" aria-hidden="true"></canvas><button type="button" id="next"><b></b><span></span><small>눌러서 계속</small></button><button type="button" id="skip">건너뛰기</button></div>
+    </main>
+    <div id="skills"></div>
+    <section id="side">
+      <button type="button" id="quest"><span class="q"></span><span class="n"></span><i aria-hidden="true"></i></button>
+      <div id="tab" role="tabpanel" aria-labelledby="t-bag"></div>
+      <nav id="nav" role="tablist" aria-label="키우기"></nav>
+    </section>
   </div>
-  <section id="panel" class="panel" hidden></section>
+  <section id="panel" class="panel" role="dialog" aria-modal="true" hidden></section>
   <noscript><p>게임을 하려면 브라우저에서 자바스크립트를 켜 주세요.</p></noscript>
-  <script src="js/data.js?v=3"></script><script src="js/game.js?v=3"></script><script src="js/art.js?v=3"></script><script src="js/draw.js?v=3"></script><script src="js/sound.js?v=3"></script><script src="js/main.js?v=3"></script>
+  <script src="js/data.js?v=4"></script><script src="js/game.js?v=4"></script><script src="js/art.js?v=4"></script><script src="js/scene.js?v=4"></script><script src="js/sound.js?v=4"></script><script src="js/main.js?v=4"></script>
 </body>
 </html>

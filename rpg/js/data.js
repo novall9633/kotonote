@@ -1,61 +1,53 @@
-/* 자료: 직업, 무기, 능력, 적, 열두 고개. 숫자를 고치면 바로 다른 게임이 된다 */
+/* 자료: 동료 다섯, 고개 열둘, 장비, 할 일, 이야기 */
 (function () {
   "use strict";
   var CLASSES = {
-    musa: { name: "무사", hp: 125, spd: 122, own: "sword", might: 1, sum: "큰 칼로 앞을 쓸어요. 튼튼해서 적 속으로 들어가도 버텨요.", ult: "회오리 칼춤", ultSum: "3초 동안 다치지 않고 돌아요" },
-    gungsu: { name: "궁수", hp: 104, spd: 134, own: "bow", might: 1, sum: "가까운 적에게 화살을 꿰어요. 멀리서 달아나며 쏴요.", ult: "화살비", ultSum: "온 화면에 화살이 쏟아져요" },
-    dosa: { name: "도사", hp: 94, spd: 122, own: "talisman", might: 1, sum: "부적이 적을 쫓아가 터져요. 뭉친 적에게 강해요.", ult: "하늘 벼락", ultSum: "보이는 적 모두에게 벼락이 쳐요" },
-    uiwon: { name: "의원", hp: 94, spd: 120, own: "fog", might: 1, sum: "몸 둘레에 독안개를 두르고, 저절로 조금씩 나아요.", ult: "만병통치", ultSum: "체력이 돌아오고 큰 독구름이 퍼져요" },
-    gwangdae: { name: "광대", hp: 115, spd: 142, own: "fan", might: 1, sum: "부채를 던지면 돌아와요. 다섯 중에 가장 빨라요.", ult: "홀리기", ultSum: "적이 4초 동안 춤추고 두 배로 아파요" }
+    musa: { name: "무사", role: "앞에서 세게 베요", mul: 1, every: .9, skill: { name: "내려찍기", cd: 8, text: "가장 앞의 적을 크게 베요" } },
+    gungsu: { name: "궁수", role: "빠르게 쏴요", mul: .85, every: .62, skill: { name: "화살비", cd: 12, text: "적 모두에게 화살이 쏟아져요" } },
+    dosa: { name: "도사", role: "적 모두를 태워요", mul: .75, every: 1.5, all: true, skill: { name: "벼락", cd: 14, text: "가장 센 적을 치고 잠깐 멈춰 세워요" } },
+    uiwon: { name: "의원", role: "때리면서 우리 편을 고쳐요", mul: .6, every: 1.3, heal: .022, skill: { name: "약 달이기", cd: 16, text: "체력을 채우고 적에게 독을 뿌려요" } },
+    gwangdae: { name: "광대", role: "엽전을 더 벌어 와요", mul: .8, every: .8, gold: .25, skill: { name: "탈춤", cd: 20, text: "8초 동안 모두 빨라지고 엽전이 두 배예요" } }
   };
   var ORDER = ["musa", "gungsu", "dosa", "uiwon", "gwangdae"];
-  // text(l) = l단계가 되었을 때 달라지는 점
-  var WEAPONS = {
-    sword: { name: "큰 칼", own: true, evo: "쌍룡검", evoText: "둘레를 모두 베고, 두 번 연달아 베요", text: function (l) { return l === 1 ? "앞을 크게 베요" : l === 3 ? "뒤쪽도 함께 베요" : "더 넓고 세게 베요"; } },
-    bow: { name: "활", own: true, evo: "신기전", evoText: "불화살 다섯 대가 끝없이 꿰뚫어요", text: function (l) { return l === 1 ? "가까운 적을 쏴요" : l % 2 === 0 ? "화살이 하나 늘어요" : "한 명 더 꿰뚫고 더 아파요"; } },
-    talisman: { name: "불 부적", own: true, evo: "주작 부적", evoText: "두 배로 크게 터지고 더 자주 날아가요", text: function (l) { return l === 1 ? "적을 쫓아가 터져요" : l % 2 === 0 ? "부적이 하나 늘어요" : "더 크게 터져요"; } },
-    fog: { name: "독안개", own: true, evo: "오독 안개", evoText: "훨씬 넓어지고, 적이 쓰러질 때마다 체력이 돌아와요", text: function (l) { return l === 1 ? "둘레의 적이 중독돼요" : "더 넓고 독해지고, 더 빨리 나아요"; } },
-    fan: { name: "부채", own: true, evo: "오방 부채", evoText: "여섯 개가 온 둘레로 날아갔다 돌아와요", text: function (l) { return l === 1 ? "날아갔다 돌아와요" : l % 2 === 0 ? "부채가 하나 늘어요" : "더 멀리, 더 아프게 날아가요"; } },
-    beans: { name: "팥 뿌리기", text: function (l) { return l === 1 ? "귀신 쫓는 팥을 둘레로 뿌려요" : "팥이 늘고 더 아파요"; } },
-    magpie: { name: "까치", text: function (l) { return l === 1 ? "까치가 둘레를 돌며 쪼아요" : l % 2 === 0 ? "까치가 한 마리 늘어요" : "더 세게 쪼아요"; } },
-    bolt: { name: "벼락", text: function (l) { return l === 1 ? "아무 적에게나 벼락이 쳐요" : "더 자주, 더 여러 번 쳐요"; } },
-    totem: { name: "솟대", text: function (l) { return l === 1 ? "솟대를 세워 둘레의 적을 쳐요" : "더 넓고 세게 쳐요"; } },
-    drum: { name: "북", text: function (l) { return l === 1 ? "북소리가 적을 밀어내요" : "더 멀리, 더 세게 울려요"; } }
-  };
-  var PASSIVES = {
-    power: { name: "산삼", text: "모든 피해 +12%" }, hand: { name: "골무", text: "공격 속도 +9%" }, wide: { name: "돋보기", text: "공격 넓이 +12%" },
-    shoe: { name: "짚신", text: "걸음 +8%" }, tonic: { name: "보약", text: "최대 체력 +20, 조금씩 회복" }, pouch: { name: "복주머니", text: "엽전을 멀리서 모으고, 5% 더 얻어요" }
-  };
-  // r 몸 크기, kind: walk 걷기 · dash 돌진 · shoot 쏘기 · grow 커지기
+  // 길에서 만났을 때 하는 말
+  var MEET = { musa: "호랑이고개까지 간다고? 칼 한 자루쯤은 있어야지. 같이 가세.", gungsu: "활은 있는데 겨눌 데가 없네. 나도 데려가 줘.", dosa: "허허, 자네 얼굴에 떡이 보이는구먼. 같이 가 줌세.", uiwon: "무릎이 다 까졌잖아요. 이리 와 봐요. …그냥 제가 따라갈게요.", gwangdae: "잔칫집에 간다고? 잔치에 광대가 빠지면 쓰나!" };
   var FOES = {
-    egg: { name: "달걀귀신", hp: 15, spd: 44, dmg: 7, r: 13, xp: 1, size: .78, kind: "walk" },
-    broom: { name: "빗자루 도깨비", hp: 13, spd: 74, dmg: 7, r: 12, xp: 1, size: .74, kind: "walk" },
-    boar: { name: "멧돼지", hp: 36, spd: 52, dmg: 11, r: 16, xp: 2, size: .82, kind: "dash" },
-    jangseung: { name: "성난 장승", hp: 105, spd: 30, dmg: 13, r: 17, xp: 4, size: .9, kind: "walk", heavy: 1 },
-    drowned: { name: "물귀신", hp: 38, spd: 40, dmg: 8, r: 14, xp: 2, size: .82, kind: "shoot" },
-    wolf: { name: "늑대", hp: 26, spd: 92, dmg: 9, r: 14, xp: 2, size: .78, kind: "walk" },
-    reaper: { name: "저승사자", hp: 62, spd: 58, dmg: 12, r: 15, xp: 3, size: .86, kind: "shoot" },
-    iron: { name: "불가사리", hp: 190, spd: 34, dmg: 16, r: 20, xp: 6, size: .95, kind: "walk", heavy: 1 },
-    dark: { name: "어둑시니", hp: 80, spd: 50, dmg: 12, r: 16, xp: 4, size: .7, kind: "grow" },
-    imugi: { name: "이무기", hp: 900, spd: 56, dmg: 18, r: 28, xp: 40, size: 1.45, kind: "dash", heavy: 1, elite: true },
-    chief: { name: "도깨비 대장", hp: 1100, spd: 50, dmg: 15, r: 34, xp: 0, size: 1.35, kind: "boss", heavy: 1, boss: true, say: "씨름 한 판 하자!" },
-    gumiho: { name: "구미호", hp: 3200, spd: 62, dmg: 17, r: 34, xp: 0, size: 1.3, kind: "boss", heavy: 1, boss: true, say: "간을 내놓아라." },
-    tiger: { name: "호랑이", hp: 10500, spd: 66, dmg: 22, r: 38, xp: 0, size: 1.6, kind: "boss", heavy: 1, boss: true, say: "떡 하나 주면 안 잡아먹지!" }
+    egg: { name: "달걀귀신", hp: .8, atk: .8 }, broom: { name: "빗자루 도깨비", hp: .7, atk: 1 }, boar: { name: "멧돼지", hp: 1.3, atk: 1.1 }, jangseung: { name: "성난 장승", hp: 1.7, atk: .9 }, drowned: { name: "물귀신", hp: 1, atk: 1.1 },
+    wolf: { name: "늑대", hp: .9, atk: 1.2 }, reaper: { name: "저승사자", hp: 1.2, atk: 1.2 }, iron: { name: "불가사리", hp: 2, atk: 1 }, dark: { name: "어둑시니", hp: 1.4, atk: 1.2 }, imugi: { name: "이무기", hp: 1.6, atk: 1.3 }, chief: { name: "도깨비 대장", hp: 1.6, atk: 1.2 }, gumiho: { name: "구미호", hp: 1.6, atk: 1.3 }, tiger: { name: "호랑이", hp: 1.8, atk: 1.4 }
   };
-  // 고개마다 30초. rate = 1초에 나오는 수, max = 한꺼번에 있을 수 있는 수
+  // in: 고개에 들어설 때, out: 우두머리를 이겼을 때. [말하는 이, 말]. me = 지금 앞장선 동료
   var PASSES = [
-    { mix: { egg: 1 }, rate: 1.6, max: 30 },
-    { mix: { egg: 3, broom: 2 }, rate: 2.2, max: 44 },
-    { mix: { egg: 2, broom: 2, boar: 1 }, rate: 2.7, max: 60, ring: "egg" },
-    { mix: { egg: 3, boar: 1 }, rate: 2.2, max: 60, boss: "chief" },
-    { mix: { broom: 3, wolf: 2, jangseung: 1 }, rate: 3.3, max: 80 },
-    { mix: { wolf: 3, drowned: 2, egg: 3 }, rate: 3.9, max: 100, ring: "broom" },
-    { mix: { wolf: 2, jangseung: 1, boar: 3, drowned: 1 }, rate: 4.3, max: 110 },
-    { mix: { wolf: 2, drowned: 1, broom: 3 }, rate: 3.6, max: 110, boss: "gumiho" },
-    { mix: { reaper: 2, wolf: 3, iron: .6 }, rate: 4.6, max: 130, ring: "wolf" },
-    { mix: { dark: 2, reaper: 1.5, broom: 4 }, rate: 5.4, max: 150, elite: "imugi" },
-    { mix: { iron: 1, dark: 2, wolf: 4, reaper: 1.5 }, rate: 6, max: 170, ring: "reaper", elite: "imugi" },
-    { mix: { wolf: 4, dark: 1, egg: 4 }, rate: 4.6, max: 140, boss: "tiger" }
+    { name: "들머리고개", foes: ["egg"], boss: "egg", title: "왕달걀귀신", in: [["할머니", "산 너머 잔칫집에 이 떡 좀 가져다주련? 고개가 열두 개라 멀긴 하다만."], ["me", "걱정 마세요. 금방 다녀올게요!"]], out: [["왕달걀귀신", "나는 얼굴이 없어서 떡 냄새만 맡는데…"], ["me", "하나 줄게. 입은 어디야?"]] },
+    { name: "서낭고개", foes: ["egg", "broom"], boss: "broom", title: "왕빗자루", in: [["me", "버려진 빗자루가 혼자 마당을 쓸고 있네."], ["왕빗자루", "이 고개는 내가 쓸었다. 지나가려면 떡을 내라!"]], out: [["왕빗자루", "졌다. 길은 깨끗이 쓸어 둘게."]] },
+    { name: "대숲고개", foes: ["broom", "boar"], boss: "boar", title: "외뿔 멧돼지", in: [["me", "대나무 사이로 뭔가 킁킁거려."]], out: [["외뿔 멧돼지", "꿀꿀. 떡이 아니라 도토리를 찾던 건데."], ["me", "그걸 왜 이제 말해!"]] },
+    { name: "도깨비고개", foes: ["broom", "wolf"], boss: "chief", title: "도깨비 대장", in: [["도깨비 대장", "씨름 한 판 하자! 내가 이기면 떡은 다 내 거다."]], out: [["도깨비 대장", "오른쪽 다리가 약한 걸 어떻게 알았지?"], ["me", "옛날얘기에 다 나와."]] },
+    { name: "물레방아고개", foes: ["drowned", "wolf"], boss: "drowned", title: "우물 각시", in: [["우물 각시", "물이 차다… 누가 좀 꺼내 다오…"]], out: [["우물 각시", "마른 땅을 밟아 본 게 백 년 만이야. 고마워."]] },
+    { name: "안개고개", foes: ["dark", "drowned"], boss: "dark", title: "큰 어둑시니", in: [["me", "올려다볼수록 커지는 게 어둑시니랬어. 내려다봐!"]], out: [["큰 어둑시니", "그렇게 내려다보면… 작아지잖아…"]] },
+    { name: "단풍고개", foes: ["jangseung", "boar"], boss: "jangseung", title: "천하대장군", in: [["천하대장군", "나는 마을을 지키는 장승이다. 수상한 보따리는 못 지나간다."]], out: [["천하대장군", "잔칫집 떡이었어? 진작 말하지. 지나가라."]] },
+    { name: "여우고개", foes: ["wolf", "jangseung"], boss: "gumiho", title: "구미호", in: [["구미호", "길을 잃으셨나요? 저희 집에서 쉬어 가세요."], ["me", "꼬리 보여."]], out: [["구미호", "아홉 개를 다 숨기기가 얼마나 힘든데…"]] },
+    { name: "저승고개", foes: ["reaper", "dark"], boss: "reaper", title: "저승 차사", in: [["저승 차사", "명부에 이름이 있군. 아, 이건 다른 마을이네."]], out: [["저승 차사", "못 본 걸로 하지. 대신 떡은 하나 두고 가."]] },
+    { name: "용못고개", foes: ["drowned", "reaper"], boss: "imugi", title: "이무기", in: [["이무기", "천 년에 하루가 모자라 용이 못 됐다. 건드리지 마라."]], out: [["이무기", "방금 하루가 지났어! 나 이제 용이야!"]] },
+    { name: "눈고개", foes: ["iron", "wolf"], boss: "iron", title: "쇠 먹는 불가사리", in: [["me", "눈밭에 쇠 부스러기가 떨어져 있어."]], out: [["쇠 먹는 불가사리", "네 칼은 맛이 없어. 그냥 가."]] },
+    { name: "호랑이고개", foes: ["iron", "dark", "wolf"], boss: "tiger", title: "호랑이", in: [["호랑이", "떡 하나 주면 안 잡아먹지!"], ["me", "여기까지 와서 줄 순 없어."]], out: [["호랑이", "사실 나도 잔치에 초대받았는데… 길을 몰라서."], ["me", "같이 가자. 떡은 넉넉해."]] }
   ];
-  window.DATA = { CLASSES: CLASSES, ORDER: ORDER, WEAPONS: WEAPONS, PASSIVES: PASSIVES, FOES: FOES, PASSES: PASSES, ZONES: ["봄 들길", "단풍 숲길", "눈 덮인 봉우리"], PASS_TIME: 30, MAXW: 6, MAXP: 5, SLOTS: 4 };
+  var JOIN = { 1: 0, 2: 1, 4: 2, 6: 3 };              // 몇 번째 고개를 넘으면 남은 동료 가운데 몇 번째가 오는지
+  var SLOTS = {
+    weapon: { name: "무기", icon: "sword", atk: 1, hp: 0, names: ["나무칼", "환도", "은장도", "사인검", "용천검"] },
+    hat: { name: "모자", icon: "gat", atk: 0, hp: .6, names: ["짚모자", "패랭이", "갓", "정자관", "금관"] },
+    robe: { name: "옷", icon: "robe", atk: 0, hp: 1, names: ["삼베옷", "무명옷", "비단 도포", "철릭", "곤룡포"] },
+    shoes: { name: "신", icon: "shoe", atk: .35, hp: .35, names: ["짚신", "나막신", "가죽신", "꽃신", "구름신"] },
+    charm: { name: "노리개", icon: "charm", atk: .6, hp: 0, names: ["조약돌", "나무 구슬", "옥가락지", "범 발톱", "여의주"] }
+  };
+  var GRADES = [{ name: "흔한", mul: 1 }, { name: "좋은", mul: 1.3 }, { name: "귀한", mul: 1.75 }, { name: "신비한", mul: 2.4 }, { name: "전설의", mul: 3.4 }];
+  var SUBS = { crit: { name: "치명타", max: 6 }, critd: { name: "치명 피해", max: 30 }, gold: { name: "엽전", max: 18 }, skill: { name: "기술 피해", max: 24 }, boss: { name: "우두머리 피해", max: 24 } };
+  var TRAIN = {
+    atk: { name: "힘 기르기", icon: "power", unit: 5, text: "공격", cost: 12, grow: 1.092 }, hp: { name: "몸 다지기", icon: "tonic", unit: 5, text: "체력", cost: 10, grow: 1.088 },
+    crit: { name: "눈썰미", icon: "wide", unit: .5, text: "치명타 확률", cost: 60, grow: 1.17, max: 60 }, critd: { name: "기합", icon: "drum", unit: 4, text: "치명 피해", cost: 80, grow: 1.13 }, gold: { name: "장사 수완", icon: "pouch", unit: 5, text: "버는 엽전", cost: 50, grow: 1.14 }
+  };
+  // 처음 할 일. 끝나면 QLOOP가 단계를 올리며 되풀이된다
+  var QUESTS = [
+    ["open", 3], ["tap", 20], ["train", 3], ["stage", 5], ["skill", 3], ["open", 10], ["stage", 11], ["ally", 1], ["train", 12], ["spirit", 1], ["stage", 16], ["open", 25], ["sack", 2], ["stage", 21], ["ally", 4], ["skill", 20], ["train", 25], ["stage", 28], ["kill", 300], ["stage", 31]
+  ];
+  var QTEXT = { open: "보따리 N번 풀기", tap: "화면을 N번 두드려 때리기", train: "수련 N번 하기", stage: "S까지 가기", skill: "기술 N번 쓰기", ally: "동료를 N번 키우기", spirit: "두드려서 신명 N번 내기", sack: "보따리 등급 N단계 만들기", kill: "적 N마리 물리치기" };
+  window.DATA = { CLASSES: CLASSES, MEET: MEET, ORDER: ORDER, FOES: FOES, PASSES: PASSES, JOIN: JOIN, SLOTS: SLOTS, GRADES: GRADES, SUBS: SUBS, TRAIN: TRAIN, QUESTS: QUESTS, QTEXT: QTEXT, STEPS: 10, BOSS_TIME: 30, AWAY_MAX: 8 * 3600 };
 })();

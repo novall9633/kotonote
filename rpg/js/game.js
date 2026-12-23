@@ -1,238 +1,126 @@
-/* 규칙. 화면을 모른다. step(g, dt, 방향)만 부르면 한 판이 굴러가서 로봇도 놀 수 있다.
-   일어난 일은 g.log에 쌓이고, 화면과 소리가 그것을 읽는다. */
+/* 규칙. 화면을 모른다. S = 저장되는 것(레벨 · 장비 · 할 일), B = 지금 싸움. 일어난 일은 B.log에 쌓인다 */
 (function () {
   "use strict";
-  var D = window.DATA, TAU = Math.PI * 2;
-  function create(cls, rnd, hard) {
-    var C = D.CLASSES[cls], g = {
-      cls: cls, hard: hard ? 1 : 0, rnd: rnd || Math.random, t: 0, pass: 0, state: "play", kills: 0, log: [], view: { w: 740, h: 460 },
-      hero: { x: 0, y: 0, hp: C.hp, max: C.hp, face: 1, ax: 1, ay: 0, inv: 0, moving: false, spin: 0 },
-      foes: [], shots: [], bullets: [], areas: [], marks: [], drops: [], timers: {}, w: {}, p: {}, lv: 1, xp: 0, need: 6, owed: 0, choices: [], ult: 0, ulting: null, spawn: 0, boss: null, charm: 0, uid: 1, dealt: {}, hurt: 0
-    };
-    g.w[C.own] = 1; enter(g, 1); return g;
-  }
-  function P(g, k) { return g.p[k] || 0; }
-  function might(g) { return D.CLASSES[g.cls].might * (1 + .12 * P(g, "power")); }
-  function cool(g) { return 1 / (1 + .09 * P(g, "hand")); }
-  function area(g) { return 1 + .12 * P(g, "wide"); }
-  function speed(g) { return D.CLASSES[g.cls].spd * (1 + .08 * P(g, "shoe")); }
-  function magnet(g) { return 62 * (1 + .4 * P(g, "pouch")); }
-  function tough(g) { var m = g.t / 60; return 1 + .32 * m + .11 * m * m; }
+  var D = window.DATA, rnd = Math.random;
+  var TUNE = { hp: 26, hpG: 1.27, atk: 2.6, atkG: 1.22, gold: 2, goldG: 1.15, item: 5.5, itemG: 1.135, boss: 10, bossAtk: 2.3, drop: .3, bend: 50, soft: .71 };
 
-  /* ---------- 고개와 적 ---------- */
-  function enter(g, n) {
-    g.pass = n; var W = D.PASSES[n - 1]; g.log.push({ t: "pass", n: n });
-    if (W.ring) ring(g, W.ring, 14 + n); if (W.elite) add(g, W.elite); if (W.boss) { g.boss = add(g, W.boss); g.log.push({ t: "boss", id: W.boss, say: D.FOES[W.boss].say }); }
-  }
-  function edge(g) { var a = g.rnd() * TAU, r = Math.hypot(g.view.w, g.view.h) / 2 + 46; return { x: g.hero.x + Math.cos(a) * r, y: g.hero.y + Math.sin(a) * r }; }
-  function add(g, id, at) {
-    var F = D.FOES[id], p = at || edge(g), hp = Math.round(F.hp * (F.boss ? 1 : tough(g)) * (1 + .4 * g.hard));
-    var f = { id: id, n: g.uid++, x: p.x, y: p.y, hp: hp, max: hp, r: F.r, spd: F.spd * (.92 + g.rnd() * .16), dmg: F.dmg * (1 + g.t / 60 * .07) * (1 + .3 * g.hard), kx: 0, ky: 0, hit: 0, slow: 0, cd: 1.5 + g.rnd() * 2.5, mode: "walk", mt: 0, grow: 0, hitBy: {}, face: 1, age: 0, rage: 0 };
-    g.foes.push(f); return f;
-  }
-  function ring(g, id, n) { var r = Math.min(330, Math.hypot(g.view.w, g.view.h) / 2 + 20); for (var i = 0; i < n; i++) { var a = i / n * TAU; add(g, id, { x: g.hero.x + Math.cos(a) * r, y: g.hero.y + Math.sin(a) * r }); } g.log.push({ t: "ring" }); }
-  function weighted(g, mix) { var s = 0, k; for (k in mix) s += mix[k]; var v = g.rnd() * s; for (k in mix) { v -= mix[k]; if (v <= 0) return k; } return k; }
-  function spawner(g, dt) {
-    var W = D.PASSES[g.pass - 1]; g.spawn += W.rate * dt * (1 + .2 * g.hard) * (1 + Math.max(0, g.t - 390) / 120);
-    while (g.spawn >= 1) { g.spawn--; if (g.foes.length < W.max) { var id = weighted(g, W.mix), p = edge(g), n = id === "wolf" && g.rnd() < .3 ? 3 : 1; while (n--) add(g, id, { x: p.x + g.rnd() * 40, y: p.y + g.rnd() * 40 }); } }
-  }
-  function inView(g, o, m) { return Math.abs(o.x - g.hero.x) < g.view.w / 2 + (m || 0) && Math.abs(o.y - g.hero.y) < g.view.h / 2 + (m || 0); }
-  function near(g, x, y, max, skip) { var b = null, bd = max * max; g.foes.forEach(function (f) { if (skip && skip.indexOf(f) >= 0) return; var d = (f.x - x) * (f.x - x) + (f.y - y) * (f.y - y); if (d < bd) { bd = d; b = f; } }); return b; }
-
-  /* ---------- 때리기 ---------- */
-  function strike(g, f, n, by, push, ox, oy) {
-    if (f.hp <= 0) return; if (g.charm > 0) n *= 2;
-    n = Math.max(1, Math.round(n * (by === "ult" ? 1 + g.lv * .05 : 1) * might(g) * (.9 + g.rnd() * .2)));
-    g.dealt[by] = (g.dealt[by] || 0) + Math.min(n, f.hp); f.hp -= n; f.hit = .12;
-    if (push) { var F = D.FOES[f.id], dx = f.x - (ox === undefined ? g.hero.x : ox), dy = f.y - (oy === undefined ? g.hero.y : oy), d = Math.hypot(dx, dy) || 1, k = push * (F.boss ? .05 : F.heavy ? .35 : 1); f.kx += dx / d * k; f.ky += dy / d * k; }
-    g.log.push({ t: "hit", x: f.x, y: f.y, n: n, by: by }); if (f.hp <= 0) kill(g, f);
-  }
-  function kill(g, f) {
-    var F = D.FOES[f.id]; g.kills++; if (!g.ulting) g.ult = Math.min(1, g.ult + (F.boss || F.elite ? .3 : .0085)); g.log.push({ t: "die", x: f.x, y: f.y, id: f.id, boss: !!F.boss, face: f.face, grow: f.grow });
-    if (g.cls === "uiwon" && g.w.fog >= D.MAXW) heal(g, .5, true);
-    if (F.xp) coin(g, f.x, f.y, F.xp);
-    if (F.boss) {
-      if (f.id === "tiger") { g.foes.forEach(function (o) { if (o !== f && o.hp > 0) { o.hp = 0; g.log.push({ t: "die", x: o.x, y: o.y, id: o.id, face: o.face, grow: o.grow }); } }); g.foes = []; g.boss = null; g.bullets = []; g.marks = []; g.state = "win"; g.log.push({ t: "win" }); return; }
-      g.boss = null; g.owed += 2; heal(g, g.hero.max * .3); g.drops.forEach(function (d) { d.pull = true; }); g.bullets = []; g.marks = [];
-    } else if (F.elite) { drop(g, f.x, f.y, "cake"); g.owed++; }
-    else { var r = g.rnd(); if (r < .014) drop(g, f.x, f.y, "cake"); else if (r < .018) drop(g, f.x, f.y, "bag"); }
-  }
-  function coin(g, x, y, v) { if (g.drops.length > 260) { var o = g.drops[Math.floor(g.rnd() * g.drops.length)]; if (o.k === "coin") { o.v += v; return; } } g.drops.push({ k: "coin", v: v, x: x, y: y, pull: false, s: 0 }); }
-  function drop(g, x, y, k) { g.drops.push({ k: k, v: 0, x: x + 8, y: y + 6, pull: false, s: 0 }); }
-  function heal(g, n, quiet) { var h = g.hero, b = h.hp; h.hp = Math.min(h.max, h.hp + n); if (!quiet && h.hp - b >= 1) g.log.push({ t: "heal", n: Math.round(h.hp - b) }); }
-  function wound(g, n) {
-    var h = g.hero; if (h.inv > 0 || h.spin > 0 || g.state !== "play") return; h.hp -= n; h.inv = .5; g.hurt += n; g.log.push({ t: "hurt", n: Math.round(n) });
-    if (h.hp <= 0) { h.hp = 0; g.state = "over"; g.log.push({ t: "over" }); }
-  }
-  function around(g, x, y, r, fn) { for (var i = g.foes.length - 1; i >= 0; i--) { var f = g.foes[i]; if (!f || f.hp <= 0) continue; var dx = f.x - x, dy = f.y - y, R = r + f.r; if (dx * dx + dy * dy < R * R) fn(f, dx, dy); } }
-
-  /* ---------- 무기 ---------- */
-  var FIRE = {
-    sword: { every: function (l) { return l > 5 ? .8 : 1.02; }, go: function (g, l) {
-      var h = g.hero, t = near(g, h.x, h.y, 170), a = t ? Math.atan2(t.y - h.y, t.x - h.x) : Math.atan2(h.ay, h.ax), r = (90 + 7 * l) * area(g), full = l > 5, dmg = 17 + 7.5 * l;
-      cut(g, a, r, full ? Math.PI : 1.15, dmg); if (!full && l >= 3) cut(g, a + Math.PI, r * .85, 1, dmg * .8);
-      if (full) g.areas.push({ k: "late", life: .22, go: function () { cut(g, a + 1, r * 1.1, Math.PI, dmg); } });
-    } },
-    bow: { every: function () { return .78; }, go: function (g, l) {
-      var h = g.hero, t = near(g, h.x, h.y, 420); if (!t) return false; var a = Math.atan2(t.y - h.y, t.x - h.x), n = l > 5 ? 5 : 1 + Math.floor(l / 2);
-      for (var i = 0; i < n; i++) shot(g, "arrow", a + (i - (n - 1) / 2) * .13, 430, 1.1, 14 + 5.5 * l, l > 5 ? 99 : 1 + Math.ceil(l / 2), 7, { fire: l > 5, push: 90 });
-      g.log.push({ t: "shoot", by: "bow" });
-    } },
-    talisman: { every: function (l) { return l > 5 ? .8 : 1.1; }, go: function (g, l) {
-      var h = g.hero, n = 1 + Math.floor(l / 2), used = [], i, t; if (!near(g, h.x, h.y, 420)) return false;
-      for (i = 0; i < n; i++) { t = near(g, h.x, h.y, 420, used) || used[0]; used.push(t); shot(g, "paper", Math.atan2(t.y - h.y, t.x - h.x) + (g.rnd() - .5), 250, 1.8, 15 + 6 * l, 1, 8, { seek: t, boom: (36 + 4 * l) * (l > 5 ? 1.55 : 1) * area(g) }); }
-      g.log.push({ t: "shoot", by: "talisman" });
-    } },
-    fog: { every: function () { return .4; }, go: function (g, l) { around(g, g.hero.x, g.hero.y, fogR(g), function (f) { f.slow = .5; strike(g, f, 5 + 2.1 * l, "fog", 0); }); } },
-    fan: { every: function () { return 1.3; }, go: function (g, l) {
-      var h = g.hero, t = near(g, h.x, h.y, 300), a = t ? Math.atan2(t.y - h.y, t.x - h.x) : Math.atan2(h.ay, h.ax), n = l > 5 ? 6 : 1 + Math.floor(l / 2);
-      for (var i = 0; i < n; i++) shot(g, "fan", l > 5 ? a + i / n * TAU : a + (i - (n - 1) / 2) * .5, 330, 3, 14 + 6 * l, 999, 15 * area(g), { back: .5 + .03 * l, push: 60 });
-      g.log.push({ t: "shoot", by: "fan" });
-    } },
-    beans: { every: function () { return 1.6; }, go: function (g, l) { var n = 5 + l, o = g.rnd() * TAU; for (var i = 0; i < n; i++) shot(g, "bean", o + i / n * TAU, 300, .55, 8 + 3 * l, l > 3 ? 2 : 1, 5, { push: 70 }); g.log.push({ t: "shoot", by: "beans" }); } },
-    magpie: { every: function () { return .05; }, go: function (g, l) { birds(g).forEach(function (b) { around(g, b.x, b.y, 12, function (f) { if ((f.hitBy.magpie || 0) > g.t) return; f.hitBy.magpie = g.t + .45; strike(g, f, 9 + 3.4 * l, "magpie", 70); }); }); } },
-    bolt: { every: function (l) { return 1.9 - .1 * l; }, go: function (g, l) { var c = g.foes.filter(function (f) { return inView(g, f, -10); }); if (!c.length) return false; for (var i = 0, n = 1 + Math.floor(l / 2); i < n; i++) zap(g, c[Math.floor(g.rnd() * c.length)], 24 + 9 * l, 34 * area(g), "bolt"); } },
-    totem: { every: function () { return 5; }, go: function (g, l) { g.areas.push({ k: "totem", x: g.hero.x, y: g.hero.y, r: (72 + 6 * l) * area(g), life: 4.6, tick: 0, every: .5, dmg: 8 + 3.4 * l, by: "totem" }); } },
-    drum: { every: function () { return 2.6; }, go: function (g, l) { var r = (92 + 10 * l) * area(g); g.log.push({ t: "drum", x: g.hero.x, y: g.hero.y, r: r }); around(g, g.hero.x, g.hero.y, r, function (f) { strike(g, f, 10 + 4 * l, "drum", 260); }); } }
-  };
-  function fogR(g) { var l = g.w.fog || 0; return (58 + 8 * l) * (l > 5 ? 1.3 : 1) * area(g); }
-  function birds(g) { var l = g.w.magpie || 0, n = 1 + Math.floor(l / 2), out = []; for (var i = 0; i < n && l; i++) { var a = g.t * 2.9 + i / n * TAU; out.push({ x: g.hero.x + Math.cos(a) * 78 * area(g), y: g.hero.y + Math.sin(a) * 78 * area(g), a: a }); } return out; }
-  function cut(g, a, r, half, dmg) { var h = g.hero; g.log.push({ t: "slash", x: h.x, y: h.y, a: a, r: r, half: half }); around(g, h.x, h.y, r, function (f, dx, dy) { var d = Math.abs(Math.atan2(Math.sin(Math.atan2(dy, dx) - a), Math.cos(Math.atan2(dy, dx) - a))); if (d < half + .15 || dx * dx + dy * dy < 900) strike(g, f, dmg, "sword", 150); }); }
-  function shot(g, k, a, v, life, dmg, pierce, r, o) { var s = { k: k, x: g.hero.x, y: g.hero.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, v: v, life: life, dmg: dmg, pierce: pierce, r: r, seen: {}, age: 0 }; for (var q in o) s[q] = o[q]; g.shots.push(s); }
-  function zap(g, f, dmg, r, by) { g.log.push({ t: "bolt", x: f.x, y: f.y }); around(g, f.x, f.y, r, function (o) { strike(g, o, dmg, by, 0); }); }
-  function boom(g, x, y, r, dmg, by) { g.log.push({ t: "boom", x: x, y: y, r: r }); around(g, x, y, r, function (f) { strike(g, f, dmg, by, 80, x, y); }); }
-  function shots(g, dt) {
-    var h = g.hero;
-    g.shots = g.shots.filter(function (s) {
-      s.age += dt; s.life -= dt;
-      if (s.seek) { if (s.seek.hp <= 0) s.seek = near(g, s.x, s.y, 260); if (s.seek) { var a = Math.atan2(s.seek.y - s.y, s.seek.x - s.x), k = Math.min(1, dt * 7); s.vx += (Math.cos(a) * s.v - s.vx) * k; s.vy += (Math.sin(a) * s.v - s.vy) * k; } }
-      if (s.back && s.age > s.back) { if (!s.ret) { s.ret = true; s.seen = {}; } var dx = h.x - s.x, dy = h.y - s.y, d = Math.hypot(dx, dy) || 1; if (d < 20) return false; s.vx += (dx / d * 420 - s.vx) * Math.min(1, dt * 6); s.vy += (dy / d * 420 - s.vy) * Math.min(1, dt * 6); }
-      s.x += s.vx * dt; s.y += s.vy * dt; var dead = false;
-      around(g, s.x, s.y, s.r, function (f) {
-        if (dead || s.seen[f.n]) return; s.seen[f.n] = 1;
-        if (s.boom) { dead = true; boom(g, s.x, s.y, s.boom, s.dmg, "talisman"); return; }
-        strike(g, f, s.dmg, s.k === "arrow" ? "bow" : s.k === "bean" ? "beans" : "fan", s.push || 0, s.x - s.vx, s.y - s.vy);
-        if (s.fire && !s.lit) { s.lit = true; boom(g, s.x, s.y, 44 * area(g), s.dmg * .5, "bow"); }
-        if (--s.pierce <= 0) dead = true;
-      });
-      return !dead && s.life > 0;
-    });
-  }
-  function areas(g, dt) {
-    var list = g.areas; g.areas = [];
-    list.forEach(function (a) {
-      a.life -= dt; if (a.k === "late") { if (a.life <= 0) a.go(); else g.areas.push(a); return; }
-      a.tick -= dt; if (a.tick <= 0) { a.tick += a.every; around(g, a.x, a.y, a.r, function (f) { if (a.by === "ult") f.slow = .6; strike(g, f, a.dmg, a.by, a.k === "totem" ? 30 : 0, a.x, a.y); }); g.log.push({ t: "pulse", x: a.x, y: a.y, r: a.r, k: a.k }); }
-      if (a.life > 0) g.areas.push(a);
-    });
+  function fresh(cls) { return { v: 1, lead: cls, party: (function () { var p = {}; p[cls] = 1; return p; })(), gold: 0, rice: 0, sacks: 5, sackLv: 1, stage: 1, best: 1, push: true, fail: 0, train: { atk: 0, hp: 0, crit: 0, critd: 0, gold: 0 }, gear: {}, count: { open: 0, tap: 0, train: 0, skill: 0, ally: 0, spirit: 0, kill: 0 }, quest: 0, told: {}, auto: false, self: false, pend: null, done: false, time: 0, seen: Date.now() }; }
+  function num(v, d, lo, hi) { return typeof v === "number" && isFinite(v) ? Math.max(lo, Math.min(hi === undefined ? 1e300 : hi, v)) : d; }
+  function own(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
+  function safe(k, i) { if (!i || !own(D.SLOTS, k) || !D.GRADES[i.g] || !(i.lv >= 1) || !isFinite(i.lv)) return null; var it = { slot: k, g: i.g | 0, lv: Math.min(9999, Math.floor(i.lv)), q: num(i.q, 1, .8, 1.2) }; if (i.sub && own(D.SUBS, i.sub)) { it.sub = i.sub; it.sv = num(i.sv, 1, 0, 60); } return it; }
+  // 저장된 것을 믿지 않고 하나씩 확인해서 옮긴다
+  function load(r) {
+    if (!r || typeof r !== "object" || D.ORDER.indexOf(r.lead) < 0 || !r.party || typeof r.party !== "object") return null; var s = fresh(r.lead), k;
+    D.ORDER.forEach(function (c) { if (r.party[c]) s.party[c] = Math.floor(num(r.party[c], 1, 1, 9999)); });
+    ["gold", "rice", "sacks", "fail", "time"].forEach(function (n) { s[n] = num(r[n], s[n], 0); }); s.sacks = Math.floor(s.sacks); s.rice = Math.floor(s.rice); s.sackLv = Math.floor(num(r.sackLv, 1, 1, 15)); s.best = Math.floor(num(r.best, 1, 1, 9999)); s.stage = Math.floor(num(r.stage, 1, 1, s.best)); s.quest = Math.floor(num(r.quest, 0, 0, 1e6));
+    s.push = r.push !== false; s.auto = r.auto === true; s.self = r.self === true; s.done = r.done === true; s.seen = num(r.seen, Date.now(), 0);
+    for (k in s.train) s.train[k] = Math.floor(num(r.train && r.train[k], 0, 0, D.TRAIN[k].max || 1e5)); for (k in s.count) s.count[k] = Math.floor(num(r.count && r.count[k], 0, 0));
+    for (k in D.SLOTS) { var i = safe(k, r.gear && r.gear[k]); if (i) s.gear[k] = i; } if (r.pend) s.pend = safe(r.pend.slot, r.pend);
+    if (r.told && typeof r.told === "object") for (k in r.told) if (r.told[k] === true) s.told[k] = true; return s;
   }
 
-  /* ---------- 필살기 ---------- */
-  function ult(g) {
-    if (g.state !== "play" || g.ult < 1 || g.ulting) return false; var h = g.hero; g.ult = 0; g.log.push({ t: "ult", cls: g.cls });
-    if (g.cls === "musa") { h.spin = 3; g.ulting = { t: 3, tick: 0 }; }
-    else if (g.cls === "gungsu") g.ulting = { t: 2.4, tick: 0 };
-    else if (g.cls === "dosa") { g.foes.filter(function (f) { return inView(g, f, 20); }).forEach(function (f) { g.log.push({ t: "bolt", x: f.x, y: f.y }); f.stun = 1.2; strike(g, f, D.FOES[f.id].boss ? 260 : 120, "ult", 0); }); }
-    else if (g.cls === "uiwon") { heal(g, h.max * .3); g.areas.push({ k: "cloud", x: h.x, y: h.y, r: 215 * area(g), life: 5, tick: 0, every: .4, dmg: 11, by: "ult" }); }
-    else { g.charm = 4; g.ulting = { t: 4, tick: 9 }; }
+  /* ---------- 힘 계산 ---------- */
+  function base(it) { return TUNE.item * Math.pow(TUNE.itemG, it.lv - 1) * D.GRADES[it.g].mul * it.q; }
+  function worth(it) { var T = D.SLOTS[it.slot], b = base(it); return { atk: b * T.atk, hp: b * T.hp * 9 }; }
+  function sub(S, k) { var n = 0; for (var s in S.gear) if (S.gear[s].sub === k) n += S.gear[s].sv; return n; }
+  function stats(S, swap) {
+    var a = 9, h = 110, k, g = S.gear; if (swap) { g = {}; for (k in S.gear) g[k] = S.gear[k]; g[swap.slot] = swap; } var T = S.train, x = { crit: 0, critd: 0, gold: 0, skill: 0, boss: 0 };
+    for (k in g) { var w = worth(g[k]); a += w.atk; h += w.hp; if (g[k].sub) x[g[k].sub] += g[k].sv; }
+    a *= 1 + T.atk * D.TRAIN.atk.unit / 100; h *= 1 + T.hp * D.TRAIN.hp.unit / 100; var crit = Math.min(.75, .05 + T.crit * .005 + x.crit / 100), critd = 1.8 + T.critd * .04 + x.critd / 100, team = 0, dps = 0;
+    for (k in S.party) { var C = D.CLASSES[k], m = 1 + .15 * (S.party[k] - 1); team += .2 * m; dps += C.mul / C.every * m * (C.all ? 1.8 : 1); }
+    h *= .8 + team; return { atk: a, hp: h, crit: crit, critd: critd, gold: 1 + T.gold * .05 + x.gold / 100 + (S.party.gwangdae ? D.CLASSES.gwangdae.gold * (1 + .1 * (S.party.gwangdae - 1)) : 0), skill: 1 + x.skill / 100, boss: 1 + x.boss / 100, power: Math.round(a * dps * (1 + crit * (critd - 1)) * (1 + x.boss / 500 + x.skill / 500 + x.gold / 900) * 3 + h * .5) };
+  }
+  function passOf(s) { return Math.floor((s - 1) / D.STEPS); }                 // 0부터
+  function stepOf(s) { return (s - 1) % D.STEPS + 1; }
+  function info(s) { var p = passOf(s); return { pass: p % 12, lap: Math.floor(p / 12), step: stepOf(s), boss: stepOf(s) === D.STEPS, P: D.PASSES[p % 12] }; }
+  function goldAt(s) { return TUNE.gold * Math.pow(TUNE.goldG, s - 1); }
+
+  /* ---------- 싸움 ---------- */
+  function battle(S) { var B = { log: [], foes: [], wave: 0, phase: "walk", t: 0, cds: {}, sk: {}, skT: {}, dance: 0, spirit: 0, spirited: 0, limit: 0, combo: 0, comboT: 0, uid: 1, tapT: 0, autoT: 0 }; D.ORDER.forEach(function (c) { B.cds[c] = .3 + D.ORDER.indexOf(c) * .13; B.sk[c] = 2; }); begin(S, B); return B; }
+  function begin(S, B) { var st = stats(S); B.max = st.hp; B.hp = st.hp; B.wave = 0; B.foes = []; B.phase = "walk"; B.t = 1.1; B.limit = 0; B.stage = S.stage; B.log.push({ t: "stage", s: S.stage }); }
+  // 적은 고개마다 곱으로 세진다. 뒤로 갈수록 벽이 너무 높지 않게 살짝 눕힌다
+  function rise(g, s) { var k = TUNE.bend; return s <= k ? Math.pow(g, s - 1) : Math.pow(g, k - 1) * Math.pow(1 + (g - 1) * TUNE.soft, s - k); }
+  function spawn(S, B) {
+    var I = info(S.stage), n = I.boss ? 1 : Math.min(4, 2 + Math.floor(rnd() * 2) + (S.stage > 3 ? 1 : 0)), h = TUNE.hp * rise(TUNE.hpG, S.stage), a = TUNE.atk * rise(TUNE.atkG, S.stage); B.foes = [];
+    for (var i = 0; i < n; i++) { var id = I.boss ? I.P.boss : I.P.foes[Math.floor(rnd() * I.P.foes.length)], F = D.FOES[id], hp = h * (I.boss ? TUNE.boss : F.hp); B.foes.push({ id: id, n: B.uid++, slot: i, hp: hp, max: hp, atk: a * (I.boss ? TUNE.bossAtk : F.atk), cd: 1 + i * .35 + rnd() * .5, every: I.boss ? 1.5 : 1.9, boss: I.boss, stun: 0, poison: 0, pd: 0, pt: 0 }); }
+    if (I.boss) { B.limit = D.BOSS_TIME; B.log.push({ t: "boss", id: I.P.boss, name: I.P.title }); } B.log.push({ t: "wave" });
+  }
+  function alive(B) { return B.foes.filter(function (f) { return f.hp > 0; }); }
+  function hit(S, B, f, mul, by, st, sure) {
+    if (!f || f.hp <= 0) return; var c = sure || rnd() < st.crit, n = st.atk * mul * (c ? st.critd : 1) * (f.boss ? st.boss : 1) * (.92 + rnd() * .16); f.hp -= n; B.log.push({ t: "hit", f: f.n, n: n, crit: c, by: by });
+    if (f.hp <= 0) { var I = info(S.stage), g = goldAt(S.stage) * (f.boss ? 12 : 1) * st.gold * (B.dance > 0 ? 2 : 1); S.gold += g; S.count.kill++; B.log.push({ t: "die", f: f.n, id: f.id, gold: g, boss: f.boss }); if (!f.boss && rnd() < TUNE.drop) { S.sacks++; B.log.push({ t: "sack", f: f.n }); } if (f.boss) { S.sacks += 5; } }
+  }
+  function mulOf(S, c) { return D.CLASSES[c].mul * (1 + .15 * (S.party[c] - 1)); }
+  function strike(S, B, c, st) {
+    var C = D.CLASSES[c], l = alive(B); if (!l.length) return; B.log.push({ t: "act", c: c, f: l[0].n });
+    if (C.all) l.forEach(function (f) { hit(S, B, f, mulOf(S, c), c, st); }); else hit(S, B, c === "gungsu" ? l[Math.floor(rnd() * l.length)] : l[0], mulOf(S, c), c, st);
+    if (C.heal) heal(B, B.max * C.heal * (1 + .06 * (S.party[c] - 1)));
+  }
+  function heal(B, n) { var b = B.hp; B.hp = Math.min(B.max, B.hp + n); if (B.hp - b > B.max * .01) B.log.push({ t: "heal", n: B.hp - b }); }
+  function cdOf(c) { return D.CLASSES[c].skill.cd; }
+  // 기술. 직접 누르면 30% 더 세다
+  function skill(S, B, c, byHand) {
+    if (!S.party[c] || B.sk[c] > 0 || B.phase !== "fight") return false; var l = alive(B), st = stats(S), k = (1 + .15 * (S.party[c] - 1)) * st.skill * (byHand ? 1.3 : 1); if (!l.length) return false; B.sk[c] = cdOf(c); S.count.skill++; B.log.push({ t: "skill", c: c, hand: !!byHand, f: l[0].n });
+    if (c === "musa") hit(S, B, l[0], 7 * k, "skill", st, true); else if (c === "gungsu") for (var i = 0; i < 3; i++) l.forEach(function (f) { hit(S, B, f, 1.5 * k, "skill", st); });
+    else if (c === "dosa") { var t = l.slice().sort(function (a, b) { return b.hp - a.hp; })[0]; hit(S, B, t, 9 * k, "skill", st, true); l.forEach(function (f) { f.stun = Math.max(f.stun, f.boss ? 1.5 : 2.5); }); }
+    else if (c === "uiwon") { heal(B, B.max * .35 * Math.min(1.6, k)); l.forEach(function (f) { f.poison = 6; f.pd = 1.1 * k; f.pt = .5; }); } else B.dance = 8 * (byHand ? 1.3 : 1);
     return true;
   }
-  function ulting(g, dt) {
-    var u = g.ulting; if (!u) return; u.t -= dt; u.tick -= dt; var h = g.hero;
-    if (u.tick <= 0 && g.cls === "musa") { u.tick += .16; around(g, h.x, h.y, 112 * area(g), function (f) { strike(g, f, 21, "ult", 60); }); }
-    if (u.tick <= 0 && g.cls === "gungsu") { u.tick += .05; var c = g.foes.filter(function (f) { return inView(g, f, 0); }), f = c[Math.floor(g.rnd() * c.length)], x = f ? f.x : h.x + (g.rnd() - .5) * g.view.w, y = f ? f.y : h.y + (g.rnd() - .5) * g.view.h; g.log.push({ t: "rain", x: x, y: y }); around(g, x, y, 32, function (o) { strike(g, o, 34, "ult", 0); }); }
-    if (u.t <= 0) g.ulting = null;
+  // 화면 두드리기: 나도 한 대 때리고, 신명이 찬다
+  function tap(S, B) {
+    if (B.phase !== "fight" || B.tapT > 0) return null; var l = alive(B); if (!l.length) return null; B.tapT = .07; S.count.tap++; B.combo++; B.comboT = 1.2; var st = stats(S), f = l[0]; hit(S, B, f, .3 * (1 + Math.min(1, B.combo / 60)), "tap", st);
+    if (B.spirited <= 0) { B.spirit = Math.min(1, B.spirit + 1 / 45); if (B.spirit >= 1) { B.spirit = 0; B.spirited = 8; S.count.spirit++; B.log.push({ t: "spirit" }); } } return f;
   }
-
-  /* ---------- 적의 움직임 ---------- */
-  function bullet(g, x, y, a, v, dmg, k) { g.bullets.push({ x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: 7, life: 4.5, dmg: dmg, k: k }); }
-  function mark(g, x, y, r, wait, dmg, o) { var m = { x: x, y: y, r: r, wait: wait, full: wait, dmg: dmg }; for (var k in o) m[k] = o[k]; g.marks.push(m); return m; }
-  function foes(g, dt) {
-    var h = g.hero, far = Math.hypot(g.view.w, g.view.h) / 2 + 190, cell = 44, map = {}, i, f, k;
-    for (i = 0; i < g.foes.length; i++) { f = g.foes[i]; k = Math.floor(f.x / cell) + "," + Math.floor(f.y / cell); (map[k] = map[k] || []).push(f); }
-    g.foes.forEach(function (f) {
-      if (f.hp <= 0) return; var F = D.FOES[f.id], dx = h.x - f.x, dy = h.y - f.y, d = Math.hypot(dx, dy) || 1, v = f.spd, ux = dx / d, uy = dy / d; f.age += dt; f.hit = Math.max(0, f.hit - dt);
-      if (d > far) { var p = edge(g); f.x = p.x; f.y = p.y; f.mode = "walk"; return; }
-      f.x += f.kx * dt * 4; f.y += f.ky * dt * 4; var dk = Math.exp(-dt * 11); f.kx *= dk; f.ky *= dk;
-      if (g.charm > 0 && !(F.boss && g.charm < 2.4)) return; if (f.stun > 0) { f.stun -= dt; return; }
-      if (f.slow > 0) { f.slow -= dt; v *= F.boss ? .9 : .68; }
-      if (Math.abs(dx) > 4 && f.mode !== "dash") f.face = dx < 0 ? 1 : -1;
-      if (F.kind === "boss") v = boss(g, f, dt, d, ux, uy, v);
-      else if (F.kind === "dash") { f.cd -= dt; if (f.mode === "walk" && f.cd <= 0 && d < 250 && d > 60) { f.mode = "aim"; f.mt = .65; f.dx = ux; f.dy = uy; } if (f.mode === "aim") { v = 0; f.mt -= dt; if (f.mt <= 0) { f.mode = "dash"; f.mt = .7; } } else if (f.mode === "dash") { f.mt -= dt; ux = f.dx; uy = f.dy; v = F.elite ? 330 : 270; if (f.mt <= 0) { f.mode = "walk"; f.cd = 3 + g.rnd() * 2; } } }
-      else if (F.kind === "shoot") { f.cd -= dt; if (d < 130) v *= .35; if (f.cd <= 0 && inView(g, f, -8)) { f.cd = 3.6 + g.rnd() * 1.6; bullet(g, f.x, f.y, Math.atan2(dy, dx), 120, f.dmg * .9, f.id === "drowned" ? "water" : "soul"); } }
-      else if (F.kind === "grow" && f.grow < 1) { f.grow = Math.min(1, f.grow + dt * .09); f.r = F.r * (1 + f.grow * .8); }
-      f.x += ux * v * dt; f.y += uy * v * dt;
-      if (!F.boss) { var cx = Math.floor(f.x / cell), cy = Math.floor(f.y / cell); for (var a = -1; a < 2; a++) for (var b = -1; b < 2; b++) { var L = map[(cx + a) + "," + (cy + b)]; if (L) for (var j = 0; j < L.length && j < 8; j++) { var o = L[j]; if (o === f || o.hp <= 0) continue; var ox = f.x - o.x, oy = f.y - o.y, R = (f.r + o.r) * .82, q = ox * ox + oy * oy; if (q < R * R && q > .01) { q = Math.sqrt(q); var m = (R - q) * .18; f.x += ox / q * m; f.y += oy / q * m; } } } }
-      if (d < f.r + 11 && h.inv <= 0) wound(g, f.mode === "dash" ? f.dmg * 1.3 : f.dmg);
+  function step(S, B, dt) {
+    S.time += dt; var st = stats(S), k; if (Math.abs(st.hp - B.max) > .5) { B.hp *= st.hp / B.max; B.max = st.hp; }
+    B.tapT = Math.max(0, B.tapT - dt); B.autoT = Math.max(0, B.autoT - dt); B.dance = Math.max(0, B.dance - dt); B.spirited = Math.max(0, B.spirited - dt); if (B.comboT > 0) { B.comboT -= dt; if (B.comboT <= 0) B.combo = 0; }
+    for (k in B.sk) B.sk[k] = Math.max(0, B.sk[k] - dt);
+    if (B.phase === "walk") { B.t -= dt; if (B.t <= 0) { spawn(S, B); B.phase = "come"; B.t = .7; } return; } if (B.phase === "come") { B.t -= dt; if (B.t <= 0) B.phase = "fight"; return; }
+    if (B.phase === "rest") { B.t -= dt; if (B.t <= 0) begin(S, B); return; }
+    var fast = (B.dance > 0 ? 1.5 : 1) * (B.spirited > 0 ? 2 : 1);
+    D.ORDER.forEach(function (c) { if (!S.party[c]) return; B.cds[c] -= dt * fast; if (B.cds[c] <= 0) { B.cds[c] += D.CLASSES[c].every; if (B.cds[c] < 0) B.cds[c] = .1; strike(S, B, c, st); } if (S.auto && B.sk[c] <= 0 && B.autoT <= 0 && skill(S, B, c, false)) B.autoT = .7; });
+    B.foes.forEach(function (f) {
+      if (f.hp <= 0) return; if (f.poison > 0) { f.poison -= dt; f.pt -= dt; if (f.pt <= 0) { f.pt += .6; hit(S, B, f, f.pd, "poison", st); if (f.hp <= 0) return; } } if (f.stun > 0) { f.stun -= dt; return; }
+      f.cd -= dt; if (f.cd <= 0) { f.cd = f.every; var n = f.atk * (.9 + rnd() * .2); B.hp -= n; B.log.push({ t: "ouch", f: f.n, n: n }); }
     });
-    g.foes = g.foes.filter(function (f) { return f.hp > 0; });
+    if (B.limit > 0) B.limit -= dt;
+    if (B.hp <= 0 || (info(S.stage).boss && B.limit <= 0 && alive(B).length)) return lose(S, B);
+    if (!alive(B).length) { B.wave++; if (info(S.stage).boss || B.wave >= 3) clear(S, B); else { heal(B, B.max * .12); B.phase = "walk"; B.t = .9; B.log.push({ t: "go" }); } }
   }
-  function boss(g, f, dt, d, ux, uy, v) {
-    var h = g.hero, low = f.hp < f.max * .5, i, a; f.cd -= dt;
-    if (f.mode === "leap") { f.mt -= dt; var k = 1 - f.mt / f.air; f.x = f.sx + (f.tx - f.sx) * k; f.y = f.sy + (f.ty - f.sy) * k; f.lift = Math.sin(k * Math.PI) * 70; if (f.mt <= 0) { f.mode = "rest"; f.mt = low ? .5 : .8; f.lift = 0; } return 0; }
-    if (f.mode === "rest") { f.mt -= dt; if (f.mt <= 0) f.mode = "walk"; return 0; }
-    if (f.mode === "roar") { f.mt -= dt; if (f.mt <= 0) { f.mode = "rest"; f.mt = .5; var n = f.id === "tiger" ? (low ? 20 : 15) : f.id === "gumiho" ? 9 : 10, base = Math.atan2(uy, ux); for (i = 0; i < n; i++) bullet(g, f.x, f.y, f.id === "gumiho" ? base + (i - (n - 1) / 2) * .22 : base + i / n * TAU, f.id === "gumiho" ? 165 : 130, f.dmg * .7, f.id === "gumiho" ? "fox" : "soul"); g.log.push({ t: "roar", x: f.x, y: f.y }); } return 0; }
-    if (f.cd <= 0) {
-      f.cd = (low ? 2.3 : 3.2) + g.rnd(); f.turn = (f.turn || 0) + 1;
-      if (f.id === "tiger" && f.turn % 4 === 0) { for (i = 0; i < 5; i++) { a = i / 5 * TAU; add(g, "wolf", { x: f.x + Math.cos(a) * 60, y: f.y + Math.sin(a) * 60 }); } g.log.push({ t: "say", text: "애들아, 떡 냄새다!" }); }
-      if (f.turn % 2) { f.mode = "leap"; f.air = .85; f.mt = .85; f.sx = f.x; f.sy = f.y; var lead = low ? 34 : 0; f.tx = h.x + (h.moving ? h.ax * lead : 0); f.ty = h.y + (h.moving ? h.ay * lead : 0); mark(g, f.tx, f.ty, f.id === "tiger" ? 84 : 70, .85, f.dmg * 1.2); }
-      else { f.mode = "roar"; f.mt = .7; }
-      return 0;
-    }
-    return v;
+  function lose(S, B) { var I = info(S.stage); B.log.push({ t: "lose", time: B.hp > 0, boss: I.boss }); S.push = false; S.fail = stats(S).power; S.stage = Math.max(1, S.stage - 1); if (info(S.stage).boss && S.stage > 1) S.stage--; B.hp = Math.max(0, B.hp); B.phase = "rest"; B.t = 1.6; }
+  function clear(S, B) {
+    var I = info(S.stage), first = S.stage === S.best; B.log.push({ t: "clear", s: S.stage, first: first, boss: I.boss });
+    if (first) { S.best++; if (I.boss) { S.rice += 10 + 4 * passOf(S.stage); B.log.push({ t: "passed", pass: I.pass, lap: I.lap }); if (I.pass === 11) S.done = true; if (I.lap === 0 && D.JOIN[I.pass + 1] !== undefined) join(S, B); } else if (I.step === 5) S.rice += 4; }
+    if (S.push) S.stage = Math.min(S.best, S.stage + 1); else if (stats(S).power > S.fail * 1.12) { S.push = true; S.stage = S.best; } B.phase = "rest"; B.t = I.boss ? 1.4 : .5;
   }
-  function hazards(g, dt) {
-    var h = g.hero;
-    g.bullets = g.bullets.filter(function (b) { if (g.charm <= 0) { b.x += b.vx * dt; b.y += b.vy * dt; } b.life -= dt; if (Math.hypot(b.x - h.x, b.y - h.y) < b.r + 9 && h.inv <= 0 && h.spin <= 0) { wound(g, b.dmg); return false; } return b.life > 0; });
-    g.marks = g.marks.filter(function (m) { m.wait -= dt; if (m.wait > 0) return true; g.log.push({ t: "slam", x: m.x, y: m.y, r: m.r }); if (Math.hypot(m.x - h.x, m.y - h.y) < m.r + 6) wound(g, m.dmg); return false; });
-  }
-  function drops(g, dt) {
-    var h = g.hero, M = magnet(g);
-    g.drops = g.drops.filter(function (d) {
-      var dx = h.x - d.x, dy = h.y - d.y, q = Math.hypot(dx, dy) || 1; if (q < M) d.pull = true;
-      if (d.pull) { d.s = Math.min(620, d.s + 1100 * dt); d.x += dx / q * Math.min(q, d.s * dt); d.y += dy / q * Math.min(q, d.s * dt); }
-      if (q > 18) return true;
-      if (d.k === "coin") { g.xp += d.v * (1 + .05 * P(g, "pouch")); g.log.push({ t: "coin" }); } else if (d.k === "cake") { heal(g, 28); g.log.push({ t: "cake" }); } else { g.drops.forEach(function (o) { if (o.k === "coin") o.pull = true; }); g.log.push({ t: "bag" }); }
-      return false;
-    });
-  }
+  function join(S, B) { var c = D.ORDER.filter(function (k) { return !S.party[k]; })[0]; if (c) { S.party[c] = 1; B.sk[c] = 1; B.log.push({ t: "join", c: c }); } }
+  function challenge(S, B) { S.push = true; S.stage = S.best; begin(S, B); }
 
-  /* ---------- 크기 ---------- */
-  function need(l) { return Math.round(5 + l * 3.6 + l * l * .42); }
-  function levels(g) {
-    if (g.state !== "play") return; if (g.xp >= g.need) { g.xp -= g.need; g.lv++; g.need = need(g.lv); g.owed++; }
-    if (g.owed > 0) { g.owed--; g.choices = choices(g); g.state = "level"; g.log.push({ t: "level", lv: g.lv }); }
+  /* ---------- 보따리 ---------- */
+  function odds(l) { var w = [Math.max(6, 74 - 6.2 * l), 22 + 1.2 * l, 3.4 + 2.6 * l, l < 4 ? 0 : (l - 3) * 1.1, l < 8 ? 0 : (l - 7) * .35], s = w.reduce(function (a, b) { return a + b; }, 0); return w.map(function (x) { return x / s; }); }
+  function sackCost(l) { return 400 * Math.pow(4.2, l - 1); }
+  function open(S) {
+    if (S.sacks < 1) return null; S.sacks--; S.count.open++; var ks = Object.keys(D.SLOTS), k = ks[Math.floor(rnd() * ks.length)]; if (S.count.open <= 5) { var none = ks.filter(function (x) { return !S.gear[x]; }); if (none.length) k = none[0]; }
+    var o = odds(S.sackLv), v = rnd(), g = 0; while (g < 4 && v > o[g]) { v -= o[g]; g++; } if (S.count.open === 3) g = Math.max(g, 1);
+    var it = { slot: k, g: g, lv: Math.max(1, S.best - Math.floor(rnd() * 3)), q: .92 + rnd() * .16 }; if (g >= 2) { var sk = Object.keys(D.SUBS), x = sk[Math.floor(rnd() * sk.length)]; it.sub = x; it.sv = Math.round(D.SUBS[x].max * (.3 + .175 * g) * (.7 + rnd() * .3) * 10) / 10; } return it;
   }
-  function choices(g) {
-    var own = D.CLASSES[g.cls].own, pool = [], out = [], nw = Object.keys(g.w).length, np = Object.keys(g.p).length, k;
-    for (k in D.WEAPONS) { var W = D.WEAPONS[k], l = g.w[k] || 0; if (W.own && k !== own) continue; if (l >= (W.own ? D.MAXW : D.MAXW - 1) || (!l && nw >= D.SLOTS)) continue; pool.push({ key: "w:" + k, w: k === own ? 2.6 : l ? 1.5 : 1.1 }); }
-    for (k in D.PASSIVES) { var q = g.p[k] || 0; if (q >= D.MAXP || (!q && np >= 4)) continue; pool.push({ key: "p:" + k, w: q ? 1.1 : .75 }); }
-    while (out.length < 3 && pool.length) { var s = 0, i; pool.forEach(function (o) { s += o.w; }); var v = g.rnd() * s; for (i = 0; i < pool.length - 1; i++) { v -= pool[i].w; if (v <= 0) break; } out.push(pool.splice(i, 1)[0].key); }
-    if (out.length < 3) out.push("cake"); return out.map(card.bind(null, g));
-  }
-  function card(g, key) {
-    if (key === "cake") return { key: key, id: "cake", name: "떡 한 접시", tag: "", text: "체력 +40" };
-    var k = key.slice(2), l = key[0] === "w" ? g.w[k] || 0 : g.p[k] || 0;
-    if (key[0] === "p") return { key: key, id: k, name: D.PASSIVES[k].name, tag: l ? (l + 1) + "단계" : "새 물건", text: D.PASSIVES[k].text, fresh: !l };
-    var W = D.WEAPONS[k]; if (W.own && l === D.MAXW - 1) return { key: key, id: k, name: W.evo, tag: "비기", text: W.evoText, evo: true };
-    return { key: key, id: k, name: W.name, tag: l ? (l + 1) + "단계" : "새 무기", text: W.text(l + 1), fresh: !l };
-  }
-  function pick(g, key) {
-    if (g.state !== "level" || !g.choices.some(function (c) { return c.key === key; })) return false; var k = key.slice(2);
-    if (key === "cake") heal(g, 40); else if (key[0] === "w") g.w[k] = (g.w[k] || 0) + 1; else { g.p[k] = (g.p[k] || 0) + 1; if (k === "tonic") { g.hero.max += 20; g.hero.hp += 20; } }
-    g.choices = []; g.state = "play"; g.hero.inv = Math.max(g.hero.inv, .6); levels(g); return true;
-  }
+  function gain(S, it) { return stats(S, it).power - stats(S).power; }
+  function price(S, it) { return goldAt(it.lv) * 3 * D.GRADES[it.g].mul; }
+  function wear(S, it) { var old = S.gear[it.slot]; S.gear[it.slot] = it; var g = old ? price(S, old) : 0; S.gold += g; return g; }
+  function sell(S, it) { var g = price(S, it); S.gold += g; return g; }
+  function upSack(S) { var c = sackCost(S.sackLv); if (S.sackLv >= 15 || S.gold < c) return false; S.gold -= c; S.sackLv++; return true; }
 
-  /* ---------- 한 걸음 ---------- */
-  function step(g, dt, mx, my) {
-    if (g.state !== "play") return; var h = g.hero, m = Math.hypot(mx, my), k; g.t += dt; h.inv = Math.max(0, h.inv - dt); h.spin = Math.max(0, h.spin - dt); g.charm = Math.max(0, g.charm - dt);
-    h.moving = m > .12; if (h.moving) { var q = Math.min(1, m), v = speed(g) * (h.spin > 0 ? 1.3 : 1) * q; h.ax = mx / m; h.ay = my / m; h.x += h.ax * v * dt; h.y += h.ay * v * dt; if (Math.abs(h.ax) > .2) h.face = h.ax < 0 ? -1 : 1; }
-    var reg = .5 * P(g, "tonic") + (g.cls === "uiwon" ? .3 + .13 * (g.w.fog || 0) : 0); if (reg) h.hp = Math.min(h.max, h.hp + reg * dt);
-    if (!g.ulting) g.ult = Math.min(1, g.ult + dt / 70);
-    var n = Math.min(D.PASSES.length, 1 + Math.floor(g.t / D.PASS_TIME)); if (n > g.pass) enter(g, n);
-    spawner(g, dt);
-    for (k in g.w) { g.timers[k] = (g.timers[k] === undefined ? .3 : g.timers[k]) - dt; if (g.timers[k] <= 0 && g.state === "play") { var F = FIRE[k]; g.timers[k] = F.go(g, g.w[k]) === false ? .1 : F.every(g.w[k]) * (k === "magpie" || k === "fog" ? 1 : cool(g)); } }
-    ulting(g, dt); shots(g, dt); areas(g, dt); foes(g, dt); hazards(g, dt); drops(g, dt); levels(g);
+  /* ---------- 수련 · 동료 · 할 일 ---------- */
+  function trainCost(S, k) { var T = D.TRAIN[k]; return T.cost * Math.pow(T.grow, S.train[k]); }
+  function train(S, k) { var T = D.TRAIN[k], c = trainCost(S, k); if (S.gold < c || (T.max && S.train[k] >= T.max)) return false; S.gold -= c; S.train[k]++; S.count.train++; return true; }
+  function allyCost(S, c) { return 4 + 3 * S.party[c]; }
+  function ally(S, c) { if (!S.party[c]) return false; var n = allyCost(S, c); if (S.rice < n) return false; S.rice -= n; S.party[c]++; S.count.ally++; return true; }
+  function quest(S) {
+    var i = S.quest, q, need, r = 8; if (i < D.QUESTS.length) { q = D.QUESTS[i][0]; need = D.QUESTS[i][1]; r = 5 + Math.floor(i / 3); } else { var n = i - D.QUESTS.length, c = Math.floor(n / 4) + 1; q = ["stage", "open", "train", "skill"][n % 4]; need = q === "stage" ? 31 + c * 5 : q === "open" ? 25 + c * 40 : q === "train" ? 25 + c * 25 : 20 + c * 30; r = 8 + c; }
+    var have = q === "stage" ? S.best : q === "sack" ? S.sackLv : S.count[q]; return { k: q, need: need, have: Math.min(have, need), ok: have >= need, rice: r, sacks: 3 };
   }
-  window.GAME = { create: create, step: step, pick: pick, ult: ult, fogR: fogR, birds: birds, magnet: magnet, add: add, choices: choices };
+  function claim(S) { var q = quest(S); if (!q.ok) return null; S.rice += q.rice; S.sacks += q.sacks; S.quest++; return q; }
+  // 꺼 둔 동안: 최대 8시간, 절반 빠르기로 번다
+  function away(S, now) { var t = Math.min(D.AWAY_MAX, Math.max(0, (now - S.seen) / 1000)); if (t < 120) return null; var g = goldAt(S.stage) * stats(S).gold * t * .28, n = Math.min(160, Math.floor(t / 150)); S.gold += g; S.sacks += n; S.seen = now; return { t: t, gold: g, sacks: n }; }
+  window.GAME = { TUNE: TUNE, seed: function (f) { rnd = f; }, fresh: fresh, load: load, stats: stats, worth: worth, info: info, battle: battle, begin: begin, step: step, tap: tap, skill: skill, cdOf: cdOf, challenge: challenge, odds: odds, sackCost: sackCost, open: open, gain: gain, price: price, wear: wear, sell: sell, upSack: upSack, trainCost: trainCost, train: train, allyCost: allyCost, ally: ally, quest: quest, claim: claim, away: away, alive: alive };
 })();
