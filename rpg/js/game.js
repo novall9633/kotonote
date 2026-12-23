@@ -4,8 +4,9 @@
   var D = window.DATA, rnd = Math.random;
   var TUNE = { hp: 26, hpG: 1.27, atk: 2.6, atkG: 1.22, gold: 2, goldG: 1.15, item: 5.5, itemG: 1.135, boss: 10, bossAtk: 2.3, drop: .3, bend: 50, soft: .71 };
 
+  var BORN = Date.UTC(2026, 11, 1);                    // 게임이 생기기 전 시각이 저장돼 있으면 잘못된 값이다
   function fresh(cls) { return { v: 1, lead: cls, party: (function () { var p = {}; p[cls] = 1; return p; })(), gold: 0, rice: 0, sacks: 5, sackLv: 1, stage: 1, best: 1, push: true, fail: 0, train: { atk: 0, hp: 0, crit: 0, critd: 0, gold: 0 }, gear: {}, count: { open: 0, tap: 0, train: 0, skill: 0, ally: 0, spirit: 0, kill: 0 }, quest: 0, told: {}, auto: false, self: false, pend: null, done: false, time: 0, seen: Date.now() }; }
-  function num(v, d, lo, hi) { return typeof v === "number" && isFinite(v) ? Math.max(lo, Math.min(hi === undefined ? 1e300 : hi, v)) : d; }
+  function num(v, d, lo, hi) { return typeof v === "number" && isFinite(v) ? Math.max(lo === undefined ? -1e300 : lo, Math.min(hi === undefined ? 1e300 : hi, v)) : d; }
   function own(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
   function safe(k, i) { if (!i || !own(D.SLOTS, k) || !D.GRADES[i.g] || !(i.lv >= 1) || !isFinite(i.lv)) return null; var it = { slot: k, g: i.g | 0, lv: Math.min(9999, Math.floor(i.lv)), q: num(i.q, 1, .8, 1.2) }; if (i.sub && own(D.SUBS, i.sub)) { it.sub = i.sub; it.sv = num(i.sv, 1, 0, 60); } return it; }
   // 저장된 것을 믿지 않고 하나씩 확인해서 옮긴다
@@ -13,7 +14,7 @@
     if (!r || typeof r !== "object" || D.ORDER.indexOf(r.lead) < 0 || !r.party || typeof r.party !== "object") return null; var s = fresh(r.lead), k;
     D.ORDER.forEach(function (c) { if (r.party[c]) s.party[c] = Math.floor(num(r.party[c], 1, 1, 9999)); });
     ["gold", "rice", "sacks", "fail", "time"].forEach(function (n) { s[n] = num(r[n], s[n], 0); }); s.sacks = Math.floor(s.sacks); s.rice = Math.floor(s.rice); s.sackLv = Math.floor(num(r.sackLv, 1, 1, 15)); s.best = Math.floor(num(r.best, 1, 1, 9999)); s.stage = Math.floor(num(r.stage, 1, 1, s.best)); s.quest = Math.floor(num(r.quest, 0, 0, 1e6));
-    s.push = r.push !== false; s.auto = r.auto === true; s.self = r.self === true; s.done = r.done === true; s.seen = num(r.seen, Date.now(), 0);
+    s.push = r.push !== false; s.auto = r.auto === true; s.self = r.self === true; s.done = r.done === true; s.seen = r.seen > BORN ? num(r.seen, Date.now()) : Date.now();
     for (k in s.train) s.train[k] = Math.floor(num(r.train && r.train[k], 0, 0, D.TRAIN[k].max || 1e5)); for (k in s.count) s.count[k] = Math.floor(num(r.count && r.count[k], 0, 0));
     for (k in D.SLOTS) { var i = safe(k, r.gear && r.gear[k]); if (i) s.gear[k] = i; } if (r.pend) s.pend = safe(r.pend.slot, r.pend);
     if (r.told && typeof r.told === "object") for (k in r.told) if (r.told[k] === true) s.told[k] = true; return s;
@@ -120,7 +121,5 @@
     var have = q === "stage" ? S.best : q === "sack" ? S.sackLv : S.count[q]; return { k: q, need: need, have: Math.min(have, need), ok: have >= need, rice: r, sacks: 3 };
   }
   function claim(S) { var q = quest(S); if (!q.ok) return null; S.rice += q.rice; S.sacks += q.sacks; S.quest++; return q; }
-  // 꺼 둔 동안: 최대 8시간, 절반 빠르기로 번다
-  function away(S, now) { var t = Math.min(D.AWAY_MAX, Math.max(0, (now - S.seen) / 1000)); if (t < 120) return null; var g = goldAt(S.stage) * stats(S).gold * t * .28, n = Math.min(160, Math.floor(t / 150)); S.gold += g; S.sacks += n; S.seen = now; return { t: t, gold: g, sacks: n }; }
-  window.GAME = { TUNE: TUNE, seed: function (f) { rnd = f; }, fresh: fresh, load: load, stats: stats, worth: worth, info: info, battle: battle, begin: begin, step: step, tap: tap, skill: skill, cdOf: cdOf, challenge: challenge, odds: odds, sackCost: sackCost, open: open, gain: gain, price: price, wear: wear, sell: sell, upSack: upSack, trainCost: trainCost, train: train, allyCost: allyCost, ally: ally, quest: quest, claim: claim, away: away, alive: alive };
+  window.GAME = { TUNE: TUNE, seed: function (f) { rnd = f; }, fresh: fresh, load: load, stats: stats, worth: worth, info: info, battle: battle, begin: begin, step: step, tap: tap, skill: skill, cdOf: cdOf, challenge: challenge, odds: odds, sackCost: sackCost, open: open, gain: gain, price: price, wear: wear, sell: sell, upSack: upSack, trainCost: trainCost, train: train, allyCost: allyCost, ally: ally, quest: quest, claim: claim, alive: alive };
 })();

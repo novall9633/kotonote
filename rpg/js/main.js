@@ -10,7 +10,7 @@
   var UNIT = ["", "만", "억", "조", "경", "해", "자", "양", "구", "간", "정", "재", "극"];
   function fmt(n) { n = Math.floor(n + 1e-6); if (n < 1e4) return String(n).replace(/\B(?=(\d{3})+$)/g, ","); var u = Math.min(UNIT.length - 1, Math.floor(Math.log10(n) / 4 + 1e-9)), v = n / Math.pow(1e4, u); if (u === UNIT.length - 1 && v >= 1e4) return v.toExponential(1) + UNIT[u]; return (v >= 100 ? String(Math.floor(v)).replace(/\B(?=(\d{3})+$)/g, ",") : (Math.floor(v * (v >= 10 ? 10 : 100)) / (v >= 10 ? 10 : 100)).toString()) + UNIT[u]; }
   function josa(w, a, b) { var k = w.charCodeAt(w.length - 1) - 44032; return w + (k >= 0 && k % 28 ? a : b); }
-  function span(s) { var h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h ? h + "시간" + (m ? " " + m + "분" : "") : m + "분"; }
+  function span(s) { var d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60); if (d) return d + "일" + (h ? " " + h + "시간" : ""); return h ? h + "시간" + (m ? " " + m + "분" : "") : m + "분"; }
   function place(s) { var I = G.info(s); return (I.lap ? (I.lap + 1) + "바퀴 " : "") + I.P.name + " " + I.step; }
   function call(it) { return D.GRADES[it.g].name + " " + D.SLOTS[it.slot].names[it.g]; }
   function set(e, t) { if (e && e.textContent !== t) e.textContent = t; } function show(e, v) { if (e && e.hidden === v) e.hidden = !v; } function css(e, k, v) { if (e && e["_" + k] !== v) { e["_" + k] = v; e.style.setProperty(k, v); } }
@@ -90,7 +90,7 @@
   function can(e, v) { if (e && e.getAttribute("aria-disabled") !== String(!v)) e.setAttribute("aria-disabled", !v); }
   // 숫자만 바꾼다. 통째로 다시 그리면 누르고 있던 단추가 사라진다
   function up() {
-    var st, k, T; if (tab === "bag") { val("sacks", S.sacks + "개"); can($('[data-do="open"]'), S.sacks > 0); can($('[data-do="up"]'), S.gold >= G.sackCost(S.sackLv)); }
+    var st, k, T; if (tab === "bag") { val("sacks", fmt(S.sacks) + "개"); can($('[data-do="open"]'), S.sacks > 0); can($('[data-do="up"]'), S.gold >= G.sackCost(S.sackLv)); }
     else if (tab === "train") { st = G.stats(S); for (k in D.TRAIN) { T = D.TRAIN[k]; var n = S.train[k], end = T.max && n >= T.max; val("n-" + k, n + "단계"); val("t-" + k, k === "atk" ? "공격 " + fmt(st.atk) : k === "hp" ? "체력 " + fmt(st.hp) : k === "crit" ? "치명타 확률 " + (st.crit * 100).toFixed(1) + "%" : k === "critd" ? "치명 피해 " + Math.round(st.critd * 100) + "%" : "버는 엽전 " + Math.round(st.gold * 100) + "%"); val("c-" + k, end ? "끝" : fmt(G.trainCost(S, k))); can($('[data-train="' + k + '"]'), !end && S.gold >= G.trainCost(S, k)); } }
     else if (tab === "ally") for (k in S.party) { val("n-" + k, S.party[k] + "단계"); val("c-" + k, "떡 " + G.allyCost(S, k)); can($('[data-ally="' + k + '"]'), S.rice >= G.allyCost(S, k)); }
     var dot = { bag: (S.sacks > 0 && !S.self) || item || (S.sackLv < 15 && S.gold >= G.sackCost(S.sackLv)), train: S.gold >= Math.min(G.trainCost(S, "atk"), G.trainCost(S, "hp")), ally: Object.keys(S.party).some(function (c) { return S.rice >= G.allyCost(S, c); }), road: false }; all("#nav button").forEach(function (e) { show($("i", e), !!dot[e.dataset.tab]); });
@@ -98,9 +98,10 @@
   function no(t, s) { N.play("no"); toast(t, s, 1300); }
   function doOpen() { if (item) return; item = G.open(S); if (!item) return no("보따리가 없어요", "적을 물리치면 떨어져요"); N.play("bag", item.g); if (tab === "bag") { draw(); var b = $("#tab .go"); if (b) b.focus({ preventScroll: true }); } }
   function settle(wear) { if (!item) return; var it = item, g = G.gain(S, it); item = null; if (wear) { G.wear(S, it); N.play("wear"); if (g > 0) toast("힘 ▲ " + fmt(g), "", 1000); } else { G.sell(S, it); N.play("coin"); } if (tab === "bag") { draw(); var b = $('[data-do="open"]'); if (b) b.focus({ preventScroll: true }); } }
+  // 많이 쌓였으면 백에 하나꼴로 한꺼번에 푼다. 그래야 며칠 치도 몇 분이면 끝난다
   // 자리를 비운 사이 보따리가 잔뜩 쌓였으면 일찍 열어 준다
   function selfOk() { return S.self || S.best > 20 || S.sacks > 60; }
-  function selfOpen(quiet) { if (!item) item = G.open(S); if (!item) return; var it = item, g = G.gain(S, it); item = null; if (quiet) { if (g > 0) G.wear(S, it); else G.sell(S, it); return; } if (g > 0) { G.wear(S, it); N.play("bag", it.g); toast(josa(D.SLOTS[it.slot].names[it.g], "으로", "로").replace(/([가-힣])으로$/, function (m, c) { return (c.charCodeAt(0) - 44032) % 28 === 8 ? c + "로" : m; }) + " 갈아입었어요", "힘 ▲ " + fmt(g), 1200); } else G.sell(S, it); if (tab === "bag") { var a = document.activeElement, d = a && a.dataset.do; draw(); if (d) { a = $('[data-do="' + d + '"]'); if (a) a.focus({ preventScroll: true }); } } }
+  function selfOpen(quiet) { for (var n = Math.floor(S.sacks / 100); n > 0 && !item; n--) { var x = G.open(S); if (G.gain(S, x) > 0) G.wear(S, x); else G.sell(S, x); } if (!item) item = G.open(S); if (!item) return; var it = item, g = G.gain(S, it); item = null; if (quiet) { if (g > 0) G.wear(S, it); else G.sell(S, it); return; } if (g > 0) { G.wear(S, it); N.play("bag", it.g); toast(josa(D.SLOTS[it.slot].names[it.g], "으로", "로").replace(/([가-힣])으로$/, function (m, c) { return (c.charCodeAt(0) - 44032) % 28 === 8 ? c + "로" : m; }) + " 갈아입었어요", "힘 ▲ " + fmt(g), 1200); } else G.sell(S, it); if (tab === "bag") { var a = document.activeElement, d = a && a.dataset.do; draw(); if (d) { a = $('[data-do="' + d + '"]'); if (a) a.focus({ preventScroll: true }); } } }
   function buy(e) { var d = e.dataset, ok; if (d.train) { ok = G.train(S, d.train); if (!ok) no(D.TRAIN[d.train].max && S.train[d.train] >= D.TRAIN[d.train].max ? "끝까지 올렸어요" : "엽전이 모자라요"); } else { ok = G.ally(S, d.ally); if (!ok) no("떡이 모자라요", "할 일을 하면 떡을 받아요"); } if (ok) { N.play("train"); up(); questUp(); e.classList.remove("pop"); void e.offsetWidth; e.classList.add("pop"); } return ok; }
 
   /* ---------- 큰 안내판 ---------- */
@@ -110,7 +111,7 @@
     panel(h(), "title"); $("#panel").onclick = function (e) { var j = e.target.closest("[data-job]"); if (j) { pick = j.dataset.job; panel(h(), "title"); $('[data-job="' + pick + '"]').focus(); N.wake(); N.play("train"); } else if (e.target.closest("[data-start]")) { N.wake(); start(G.fresh(pick)); } };
   }
   function menu() { panel('<h2>메뉴</h2><p class="lead">자동으로 저장돼요. 이 브라우저에만 남아서, 방문 기록을 지우면 함께 지워져요.</p><dl class="score"><div><dt>함께한 시간</dt><dd>' + span(S.time) + "</dd></div><div><dt>물리친 적</dt><dd>" + fmt(S.count.kill) + "</dd></div><div><dt>푼 보따리</dt><dd>" + fmt(S.count.open) + '</dd></div></dl><div class="acts"><button type="button" class="go" data-m="close" data-first>돌아가기</button><button type="button" class="sub" data-m="sound" aria-pressed="' + loud + '">소리 ' + (loud ? "켬" : "끔") + '</button></div><p class="how">숫자 1~5는 기술, 스페이스는 보따리 풀기, 엔터는 때리기예요.</p><div class="acts end"><button type="button" class="plain" data-m="reset">처음부터 다시 하기</button></div>', "menu"); $("#panel").onclick = function (e) { var b = e.target.closest("[data-m]"); if (!b) return; var m = b.dataset.m; if (m === "close") panel(); else if (m === "sound") { loud = !loud; sound(); menu(); $('[data-m="sound"]').focus(); } else if (m === "reset") panel('<h2>정말 처음부터 할까요?</h2><p class="lead">장비, 동료, 지금까지 넘은 고개가 모두 사라져요. 되돌릴 수 없어요.</p><div class="acts"><button type="button" class="sub" data-m="close" data-first>그만두기</button><button type="button" class="go" data-m="wipe">모두 지우고 새로 하기</button></div>', "menu"); else if (m === "wipe") { try { localStorage.removeItem(KEY); } catch (x) { } S = B = null; item = null; talk = []; speak(); $("#app").hidden = true; N.music(false); title(); } }; }
-  function welcome(w) { panel('<h2>다녀오셨어요?</h2><p class="lead">' + span(w.t) + " 동안 계속 싸웠어요." + (w.to > w.from ? " " + place(w.from) + "에서 " + place(w.to) + "까지 왔어요!" : "") + (w.t >= D.AWAY_MAX ? " 자리를 비운 동안은 8시간까지 쳐줘요." : "") + '</p><ul class="loot"><li>' + pic("coin") + "<b>" + fmt(w.gold) + "</b><span>엽전</span></li>" + (w.sacks ? "<li>" + pic("bag") + "<b>" + w.sacks + "</b><span>보따리</span></li>" : "") + '</ul><div class="acts"><button type="button" class="go" data-first>고마워!</button></div>', "back"); $("#panel").onclick = function (e) { if (e.target.closest("button")) { N.wake(); N.play("quest"); panel(); N.music(loud, false); } }; }
+  function welcome(w) { panel('<h2>다녀오셨어요?</h2><p class="lead">' + span(w.t) + " 동안 계속 싸웠어요." + (w.to > w.from ? " " + place(w.from) + "에서 " + place(w.to) + "까지 왔어요!" : "") + '</p><ul class="loot"><li>' + pic("coin") + "<b>" + fmt(w.gold) + "</b><span>엽전</span></li>" + (w.sacks ? "<li>" + pic("bag") + "<b>" + fmt(w.sacks) + "</b><span>보따리</span></li>" : "") + '</ul><div class="acts"><button type="button" class="go" data-first>고마워!</button></div>', "back"); $("#panel").onclick = function (e) { if (e.target.closest("button")) { N.wake(); N.play("quest"); panel(); N.music(loud, false); } }; }
   function sound() { N.mute(!loud); if (loud) { N.wake(); } N.music(loud && !!S, false); try { localStorage.setItem(PREF, loud ? "1" : "0"); } catch (e) { } }
 
   /* ---------- 시작과 한 장면 ---------- */
@@ -123,19 +124,19 @@
   }
   /* ---------- 화면을 벗어나도 계속 ----------
      가린 탭에서는 그리기가 멈추고 타이머도 느려진다. 그래서 '몇 번 불렸나'가 아니라 '실제로 얼마나 지났나'만큼 규칙을 돌린다.
-     휴대폰은 앱을 바꾸면 페이지를 재우므로, 깨어난 순간 밀린 만큼(8시간까지) 한꺼번에 돌린다. 느린 기기라 2.5초 안에 못 끝내면 남은 시간은 벌이만 셈한다 */
+     휴대폰은 앱을 바꾸면 페이지를 재우므로, 깨어난 순간 밀린 만큼 한꺼번에 돌린다. 며칠 치라 2.5초 안에 못 끝내면, 남은 시간은 마지막 한두 시간의 벌이가 이어졌다고 셈한다 */
   function catchUp() {
-    var now = Date.now(), t = Math.min(D.AWAY_MAX, (now - mark) / 1000), at = performance.now(), done = 0, l, i; mark = now; if (!S || !B || t <= 0) return; if (!gone) gone = { at: now - t * 1000, gold: S.gold, sacks: S.sacks, best: S.best };
+    var now = Date.now(), t = (now - mark) / 1000, at = performance.now(), done = 0, old = { t: 0, gold: S ? S.gold : 0, sacks: S ? S.sacks : 0 }, cur = old, l, i; mark = now; if (!S || !B || t <= 0) return; if (!gone) gone = { at: now - t * 1000, gold: S.gold, sacks: S.sacks, best: S.best };
     while (done < t) {
       G.step(S, B, .1); done += .1; if (S.self) { selfT -= .1; if (selfT <= 0) { selfT = S.sacks > 60 ? .35 : .9; if (S.sacks > 0 || item) selfOpen(true); } }
       l = B.log.splice(0); for (i = 0; i < l.length; i++) { if (l[i].t === "stage") enter(l[i].s); else if (l[i].t === "passed" && l[i].lap === 0) told(l[i].pass); else if (l[i].t === "join") met(l[i].c); }
-      if (performance.now() - at > 2500) break;
+      if (done - cur.t >= 3600) { old = cur; cur = { t: done, gold: S.gold, sacks: S.sacks }; } if (performance.now() - at > 2500) break;
     }
-    if (t - done >= 120) { S.seen = now - (t - done) * 1000; G.away(S, now); }
+    if (t - done > 1) { var k = (t - done) / (done - old.t); S.gold += Math.max(0, S.gold - old.gold) * k; S.sacks += Math.floor(Math.max(0, S.sacks - old.sacks) * k); S.time += t - done; }
     // 여러 고개를 넘었으면 이야기는 마지막 것만 들려준다. 나머지는 '고갯길'에서 다시 볼 수 있다
     talk = talk.filter(function (x, n) { return x.keep || n >= talk.length - 4; }); if (now - (catchUp.at || 0) > 5000) { catchUp.at = now; save(); }
   }
-  function greet() { var w = { t: Math.min(D.AWAY_MAX, (Date.now() - gone.at) / 1000), gold: Math.max(0, S.gold - gone.gold), sacks: Math.max(0, S.sacks - gone.sacks), from: gone.best, to: S.best }; gone = null; refresh(); if (w.t >= 120 && !open) welcome(w); }
+  function greet() { var w = { t: (Date.now() - gone.at) / 1000, gold: Math.max(0, S.gold - gone.gold), sacks: Math.max(0, S.sacks - gone.sacks), from: gone.best, to: S.best }; gone = null; refresh(); if (w.t >= 120 && !open) welcome(w); }
   function refresh() { V.land(G.info(S.stage).pass, true); skillsUp(); draw(); questUp(); N.music(loud && !document.hidden, G.info(S.stage).boss); }
 
   /* ---------- 조작 ---------- */

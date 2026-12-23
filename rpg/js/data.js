@@ -49,5 +49,5 @@
     ["open", 3], ["tap", 20], ["train", 3], ["stage", 5], ["skill", 3], ["open", 10], ["stage", 11], ["ally", 1], ["train", 12], ["spirit", 1], ["stage", 16], ["open", 25], ["sack", 2], ["stage", 21], ["ally", 4], ["skill", 20], ["train", 25], ["stage", 28], ["kill", 300], ["stage", 31]
   ];
   var QTEXT = { open: "보따리 N번 풀기", tap: "화면을 N번 두드려 때리기", train: "수련 N번 하기", stage: "S까지 가기", skill: "기술 N번 쓰기", ally: "동료를 N번 키우기", spirit: "두드려서 신명 N번 내기", sack: "보따리 등급 N단계 만들기", kill: "적 N마리 물리치기" };
-  window.DATA = { CLASSES: CLASSES, MEET: MEET, ORDER: ORDER, FOES: FOES, PASSES: PASSES, JOIN: JOIN, SLOTS: SLOTS, GRADES: GRADES, SUBS: SUBS, TRAIN: TRAIN, QUESTS: QUESTS, QTEXT: QTEXT, STEPS: 10, BOSS_TIME: 30, AWAY_MAX: 8 * 3600 };
+  window.DATA = { CLASSES: CLASSES, MEET: MEET, ORDER: ORDER, FOES: FOES, PASSES: PASSES, JOIN: JOIN, SLOTS: SLOTS, GRADES: GRADES, SUBS: SUBS, TRAIN: TRAIN, QUESTS: QUESTS, QTEXT: QTEXT, STEPS: 10, BOSS_TIME: 30 };
 })();
