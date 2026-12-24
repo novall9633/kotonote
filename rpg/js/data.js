@@ -44,10 +44,15 @@
     atk: { name: "힘 기르기", icon: "power", unit: 5, text: "공격", cost: 12, grow: 1.092 }, hp: { name: "몸 다지기", icon: "tonic", unit: 5, text: "체력", cost: 10, grow: 1.088 },
     crit: { name: "눈썰미", icon: "wide", unit: .5, text: "치명타 확률", cost: 60, grow: 1.17, max: 60 }, critd: { name: "기합", icon: "drum", unit: 4, text: "치명 피해", cost: 80, grow: 1.13 }, gold: { name: "장사 수완", icon: "pouch", unit: 5, text: "버는 엽전", cost: 50, grow: 1.14 }
   };
+  // 병풍 한 폭을 다 채우면 늘 붙는 보너스(%)
+  var FOLDS = [
+    { name: "매화와 달걀", k: "gold", v: 10 }, { name: "마당 쓰는 빗자루", k: "hp", v: 10 }, { name: "대숲 멧돼지", k: "atk", v: 10 }, { name: "도깨비 씨름꾼", k: "critd", v: 20 }, { name: "연못의 각시", k: "hp", v: 15 }, { name: "안개 속 어둑시니", k: "skill", v: 15 },
+    { name: "단풍과 장승", k: "gold", v: 15 }, { name: "달 아래 구미호", k: "crit", v: 3 }, { name: "저승 가는 길", k: "boss", v: 15 }, { name: "물 위의 이무기", k: "skill", v: 20 }, { name: "눈밭의 불가사리", k: "hp", v: 20 }, { name: "까치와 호랑이", k: "atk", v: 25 }
+  ], BONUS = { atk: "공격", hp: "체력", gold: "버는 엽전", crit: "치명타 확률", critd: "치명 피해", skill: "기술 피해", boss: "우두머리 피해" }, INK_COST = 10;
   // 처음 할 일. 끝나면 QLOOP가 단계를 올리며 되풀이된다
   var QUESTS = [
     ["open", 3], ["tap", 20], ["train", 3], ["stage", 5], ["skill", 3], ["open", 10], ["stage", 11], ["ally", 1], ["train", 12], ["spirit", 1], ["stage", 16], ["open", 25], ["sack", 2], ["stage", 21], ["ally", 4], ["skill", 20], ["train", 25], ["stage", 28], ["kill", 300], ["stage", 31]
   ];
   var QTEXT = { open: "보따리 N번 풀기", tap: "화면을 N번 두드려 때리기", train: "수련 N번 하기", stage: "S까지 가기", skill: "기술 N번 쓰기", ally: "동료를 N번 키우기", spirit: "두드려서 신명 N번 내기", sack: "보따리 등급 N단계 만들기", kill: "적 N마리 물리치기" };
-  window.DATA = { CLASSES: CLASSES, MEET: MEET, ORDER: ORDER, FOES: FOES, PASSES: PASSES, JOIN: JOIN, SLOTS: SLOTS, GRADES: GRADES, SUBS: SUBS, TRAIN: TRAIN, QUESTS: QUESTS, QTEXT: QTEXT, STEPS: 10, BOSS_TIME: 30 };
+  window.DATA = { CLASSES: CLASSES, MEET: MEET, ORDER: ORDER, FOES: FOES, PASSES: PASSES, JOIN: JOIN, SLOTS: SLOTS, GRADES: GRADES, SUBS: SUBS, FOLDS: FOLDS, BONUS: BONUS, INK_COST: INK_COST, TRAIN: TRAIN, QUESTS: QUESTS, QTEXT: QTEXT, STEPS: 10, BOSS_TIME: 30 };
 })();

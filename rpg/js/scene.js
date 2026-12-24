@@ -99,6 +99,7 @@
       case "die":
         if (!f) return; add({ k: "die", x: p.x, y: p.y, id: e.id, h: h, boss: e.boss, life: e.boss ? .7 : .3 }); ink(p.x, p.y - h * .4, e.boss ? 40 : 9, e.boss ? 420 : 240); for (a = 0; a < (e.boss ? 22 : 4); a++) add({ k: "coin", x: p.x + (Math.random() - .5) * h * .4, y: p.y - h * .4, vx: (Math.random() - .5) * 170, vy: -110 - Math.random() * 130, g: p.y - 2 + Math.random() * 8, life: .85 + Math.random() * .4 }); if (e.boss) { shake = .6; slow = calm ? 0 : .22; flash = calm ? 0 : .3; } break;
       case "sack": if (f) add({ k: "bag", x: p.x, y: p.y - 20, vy: -220, g: p.y, life: 1.1 }); break;
+      case "piece": if (f) add({ k: "piece", dup: e.dup, x: p.x, y: p.y - 24, vy: -270, g: p.y - 4, life: 1.5 }); if (e.full) add({ k: "ring", x: cx(), y: 200, r: 260, life: .7, c: "#e8b93e" }); break;
       case "ouch": if (f) { a = foe[e.f] = foe[e.f] || {}; a.act = .28; a = Object.keys(S.party); a = a[Math.floor(Math.random() * a.length)]; (hero[a] = hero[a] || {}).hurt = .14; } break;
       case "heal": Object.keys(S.party).forEach(function (k) { var q = heroAt(S, k); if (e.n > B.max * .1) add({ k: "plus", x: q.x + (Math.random() - .5) * 20, y: q.y - 74, life: .7 }); }); break;
       case "boss": shake = Math.max(shake, .3); break;
@@ -131,6 +132,7 @@
       case "die": c.globalAlpha = k; put(spr(o.id, o.h, o.boss ? 190 : 0, false, INK), o.x + u * 14, o.y, 1 + u * .5, Math.max(.1, 1 - u * .8)); break;
       case "coin": put(spr("coin", 15, 0), o.x, o.y + 6, Math.max(.2, Math.abs(Math.cos(o.life * 11))), 1); break;
       case "bag": c.globalAlpha = Math.min(1, k * 4); put(spr("bag", 32, 0), o.x, o.y, 1, 1); break;
+      case "piece": c.globalAlpha = Math.min(1, k * 5); c.save(); c.translate(o.x, o.y - 14); c.rotate(calm ? 0 : Math.sin(u * 14) * .3 * k); if (!o.dup) { c.fillStyle = "rgba(232,185,62,.35)"; c.beginPath(); c.arc(0, 0, 30 + Math.sin(u * 20) * 4, 0, 7); c.fill(); } c.fillStyle = "#fdf6e2"; c.strokeStyle = INK; c.lineWidth = 2.6; c.fillRect(-13, -16, 26, 32); c.strokeRect(-13, -16, 26, 32); if (o.dup) { c.fillStyle = INK; c.beginPath(); c.arc(0, 0, 7, 0, 7); c.fill(); } else { c.fillStyle = "#c23b2a"; c.beginPath(); c.arc(5, -7, 4.5, 0, 7); c.fill(); c.fillStyle = "#4f8a6e"; c.beginPath(); c.moveTo(-12, 14); c.lineTo(-3, -4); c.lineTo(3, 6); c.lineTo(7, 1); c.lineTo(12, 14); c.fill(); } c.restore(); break;
       case "plus": c.globalAlpha = k; c.strokeStyle = "#3f7a4a"; c.lineWidth = 5; a = o.y - u * 22; c.beginPath(); c.moveTo(o.x - 7, a); c.lineTo(o.x + 7, a); c.moveTo(o.x, a - 7); c.lineTo(o.x, a + 7); c.stroke(); break;
     } c.globalAlpha = 1;
   }
@@ -147,7 +149,7 @@
   function draw(S, B, dt, still) {
     if (!land) setLand(G.info(S.stage).pass); clock += dt; var go = moving(B) && !still, i, o, t, l = land; if (go) cam += 120 * dt; shake = Math.max(0, shake - dt); flash = Math.max(0, flash - dt); fade = Math.max(0, fade - dt); slow = Math.max(0, slow - dt);
     c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; if (shake > 0 && !calm) c.translate((Math.random() - .5) * shake * 34 * z, (Math.random() - .5) * shake * 22 * z); c.scale(z, z); c.translate(0, TOP); c.imageSmoothingEnabled = true;
-    c.drawImage(l.sky, -8, -8 - TOP, W + 16, H + TOP + 16); tiled(l.far, 560, cam * .1, 0); tiled(l.near, 700, cam * .24, 2); tiled(l.mid, 760, cam * .62, -TOP); tiled(l.land, 480, cam, 200);
+    c.drawImage(l.sky, -8, -8 - TOP, W + 16, H + TOP + 16); if (S.screen && window.FOLD) folds(cam * .3); else { tiled(l.far, 560, cam * .1, 0); tiled(l.near, 700, cam * .24, 2); tiled(l.mid, 760, cam * .62, -TOP); } tiled(l.land, 480, cam, 200);
     var list = [];
     Object.keys(S.party).forEach(function (k) { list.push({ hero: k, y: heroAt(S, k).y }); }); B.foes.forEach(function (f) { if (f.hp > 0) list.push({ foe: f, y: foeAt(f).y }); }); list.sort(function (a, b) { return a.y - b.y; });
     list.forEach(function (q) {
@@ -166,13 +168,15 @@
         if (!f.boss && B.phase === "fight") { t = Math.max(0, f.hp / f.max); c.fillStyle = INK; c.fillRect(m - 21, v - h - 13, 42, 7); c.fillStyle = "#d8c79c"; c.fillRect(m - 19.5, v - h - 11.5, 39, 4); c.fillStyle = "#b8372a"; c.fillRect(m - 19.5, v - h - 11.5, 39 * t, 4); }
       }
     });
-    for (i = fx.length - 1; i >= 0; i--) { o = fx[i]; if (o.wait > 0) { o.wait -= dt; continue; } o.life -= dt; if (o.life <= 0) { fx.splice(i, 1); continue; } if (o.k === "bit" || o.k === "coin") { o.x += o.vx * dt; o.y += o.vy * dt; o.vy += 620 * dt; if (o.g && o.y > o.g) { o.y = o.g; o.vy *= -.42; o.vx *= .6; } if (o.k === "coin" && o.life < .35 && !calm) { o.g = 0; o.x += (W * .4 - o.x) * dt * 11; o.y += (-20 - TOP - o.y) * dt * 11; o.vy = 0; } } else if (o.k === "bag") { o.y += o.vy * dt; o.vy += 720 * dt; if (o.y > o.g) { o.y = o.g; o.vy *= -.4; } } drawFx(o, 1 - o.life / o.full); }
+    for (i = fx.length - 1; i >= 0; i--) { o = fx[i]; if (o.wait > 0) { o.wait -= dt; continue; } o.life -= dt; if (o.life <= 0) { fx.splice(i, 1); continue; } if (o.k === "bit" || o.k === "coin") { o.x += o.vx * dt; o.y += o.vy * dt; o.vy += 620 * dt; if (o.g && o.y > o.g) { o.y = o.g; o.vy *= -.42; o.vx *= .6; } if (o.k === "coin" && o.life < .35 && !calm) { o.g = 0; o.x += (W * .4 - o.x) * dt * 11; o.y += (-20 - TOP - o.y) * dt * 11; o.vy = 0; } } else if (o.k === "bag" || o.k === "piece") { o.y += o.vy * dt; o.vy += 720 * dt; if (o.y > o.g) { o.y = o.g; o.vy *= -.4; } } drawFx(o, 1 - o.life / o.full); }
     drift(dt, go); tiled(l.front, 620, cam * 1.35, 242);
     for (i = nums.length - 1; i >= 0; i--) { o = nums[i]; o.life -= dt; if (o.life <= 0) { nums.splice(i, 1); continue; } t = 1 - o.life / o.full; o.x += o.vx * dt; word(o.t, o.x, o.y - (calm ? 8 : Math.sin(Math.min(1, t * 1.6) * 1.57) * 30), o.big ? 27 * (calm ? 1 : 1 + Math.max(0, .5 - t * 4)) : 19, o.c, Math.min(1, (1 - t) * 2.6)); }
     if (call) { call.life -= dt; if (call.life <= 0) call = null; else { t = .95 - call.life; word(call.t, W * .5, 122 - TOP * .5, 42 * (calm ? 1 : 1 + Math.max(0, .5 - t * 5)), "#c23b2a", Math.min(1, call.life * 3.4)); } }
     c.setTransform(1, 0, 0, 1, 0, 0); if (flash > 0) { c.fillStyle = "rgba(255,248,226," + Math.min(.75, flash * 2.4) + ")"; c.fillRect(0, 0, cv.width, cv.height); } if (fade > 0) { c.fillStyle = "rgba(243,234,210," + Math.min(1, fade * 1.6) + ")"; c.fillRect(0, 0, cv.width, cv.height); }
   }
+  // 다 모은 병풍을 뒤에 편다. 한 폭씩 번갈아 꺾여 보이게 기울인다
+  function folds(off) { var F = window.FOLD, w = 92, h = 196, i = Math.floor(off / w), x = i * w - off, f; for (; x < W; i++, x += w) { f = F.get(i % 12); c.save(); c.translate(x, 16); c.transform(1, i % 2 ? .07 : -.07, 0, 1, 0, i % 2 ? 0 : w * .07); if (f) c.drawImage(f, 0, 0, w + .5, h); else { c.fillStyle = "#e9ddbc"; c.fillRect(0, 0, w + .5, h); } c.fillStyle = i % 2 ? "rgba(214,201,170,.5)" : "rgba(246,238,214,.44)"; c.fillRect(0, 0, w + .5, h); c.restore(); } if (!f || !F.get(11)) F.work(); }
   // 처음 나오는 적 앞에서 멈칫하지 않게, 이번 고개에 나올 그림을 틈틈이 그려 둔다
   function warm(S) { if (!land) return; var P = G.info(S.stage).P, l = [], i; P.foes.forEach(function (id) { l.push([id, TALL[id] || 76, 0]); }); l.push([P.boss, 158, 190]); Object.keys(S.party).forEach(function (k) { l.push([k, 96, 0]); }); for (i = 0; i < l.length; i++) { var q = l[i], t = ["", HURT, INK]; for (var j = 0; j < 3; j++) { if (!bmp[q[0] + q[1] + t[j]]) { spr(q[0], q[1], q[2], false, t[j]); return; } } } }
-  window.SCENE = { init: init, fit: fit, react: react, draw: draw, warm: warm, land: setLand, calm: function (v) { calm = v; }, held: function () { return slow > 0; }, LANDS: LANDS };
+  window.SCENE = { peak: peak, cloud: cloud, init: init, fit: fit, react: react, draw: draw, warm: warm, land: setLand, calm: function (v) { calm = v; }, held: function () { return slow > 0; }, LANDS: LANDS };
 })();

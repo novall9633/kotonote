@@ -1,10 +1,10 @@
 /* 화면과 조작. 규칙은 GAME, 그림은 SCENE이 맡고 여기서는 잇기만 한다 */
 (function () {
   "use strict";
-  var D = window.DATA, G = window.GAME, A = window.ART, V = window.SCENE, N = window.SOUND, KEY = "passes-grow-v1", PREF = "passes-grow-sound";
+  var D = window.DATA, G = window.GAME, A = window.ART, V = window.SCENE, FOLD = window.FOLD, N = window.SOUND, KEY = "passes-grow-v1", PREF = "passes-grow-sound";
   var $ = function (s, r) { return (r || document).querySelector(s); }, all = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var S = null, B = null, tab = "bag", item = null, shown = null, talk = [], open = false, loud = true, last = 0, saveT = 0, uiT = 0, selfT = 0, warmT = 0, wiped = false, mark = Date.now(), gone = null, readT = 0, still = matchMedia("(prefers-reduced-motion: reduce)");
-  var ICON = { musa: "sword", gungsu: "bow", dosa: "bolt", uiwon: "tonic", gwangdae: "fan" }, TABS = [["bag", "보따리", "bag"], ["train", "수련", "power"], ["ally", "동료", "drum"], ["road", "고갯길", "pine"]];
+  var ICON = { musa: "sword", gungsu: "bow", dosa: "bolt", uiwon: "tonic", gwangdae: "fan" }, TABS = [["bag", "보따리", "bag"], ["train", "수련", "power"], ["ally", "동료", "drum"], ["fold", "병풍", "fold"], ["road", "고갯길", "pine"]];
 
   /* ---------- 글과 숫자 ---------- */
   var UNIT = ["", "만", "억", "조", "경", "해", "자", "양", "구", "간", "정", "재", "극"];
@@ -33,6 +33,7 @@
         case "skill": if (!quiet) N.play(e.c); break; case "spirit": N.play("spirit"); break; case "boss": N.play("boss"); N.music(loud, true); toast("30초 안에 이겨요!", "", 1500); break;
         case "stage": if (!G.info(e.s).boss) N.music(loud, false); enter(e.s); break;
         case "lose": N.play("lose"); toast(e.time ? "시간이 다 됐어요" : "물러났어요", "조금 더 키우고 다시 가요", 2600); break;
+        case "piece": if (quiet) break; if (e.dup) toast("먹 +1", "가진 조각이라 먹이 됐어요", 1200); else { N.play(e.full ? "win" : "quest"); toast(e.full ? "‘" + D.FOLDS[e.p].name + "’ 완성!" : "그림 조각!", e.full ? D.BONUS[D.FOLDS[e.p].k] + " +" + D.FOLDS[e.p].v + "%" : D.PASSES[e.p].name + " " + (6 - G.lack(S, e.p).length) + " / 6", e.full ? 3000 : 1800); } if (tab === "fold") draw(); break;
         case "clear": if (e.first && !e.boss) N.play("clear"); break;
         case "passed": P = D.PASSES[e.pass]; N.play("win"); if (e.lap === 0) told(e.pass); toast(P.name + "를 넘었어요!", "떡 " + (10 + 4 * (e.lap * 12 + e.pass)) + " · 보따리 5", 2600); break;
         case "join": met(e.c); skillsUp(); if (tab === "ally") draw(); break;
@@ -53,7 +54,7 @@
     set($("#pow"), fmt(st.power)); set($("#gold"), fmt(S.gold)); set($("#rice"), fmt(S.rice)); set($("#pass"), (I.lap ? (I.lap + 1) + "바퀴 " : "") + I.P.name); set($("#step"), I.boss ? "우두머리" : I.step + " / 10");
     all("#waves li").forEach(function (e, i) { e.className = i < B.wave ? "done" : i === B.wave ? "now" : ""; }); show($("#waves"), !I.boss); show($("#boss"), !!bossy); show($("#where"), !bossy);
     if (bossy) { set($("#boss b"), I.P.title); set($("#boss span"), Math.ceil(Math.max(0, B.limit)) + "초"); css(all("#boss i")[0], "width", (Math.max(0, b.hp / b.max) * 100).toFixed(1) + "%"); css(all("#boss i")[1], "width", (Math.max(0, B.limit / D.BOSS_TIME) * 100).toFixed(1) + "%"); }
-    show($("#again"), !S.push && !talk.length); css(all("#life i")[0], "width", (Math.max(0, B.hp / B.max) * 100).toFixed(1) + "%"); set($("#lifeText"), "체력 " + fmt(Math.max(0, B.hp))); css(all("#life i")[1], "width", (B.spirited > 0 ? B.spirited / 8 : B.spirit) * 100 + "%"); $("#life").classList.toggle("hot", B.spirited > 0); set($("#spiritText"), B.spirited > 0 ? "신명! 두 배 빨라요" : "신명");
+    show($("#again"), (!S.push || S.visit >= 0) && !talk.length); set($("#again"), S.visit >= 0 ? "가던 길로" : "다시 도전"); css(all("#life i")[0], "width", (Math.max(0, B.hp / B.max) * 100).toFixed(1) + "%"); set($("#lifeText"), "체력 " + fmt(Math.max(0, B.hp))); css(all("#life i")[1], "width", (B.spirited > 0 ? B.spirited / 8 : B.spirit) * 100 + "%"); $("#life").classList.toggle("hot", B.spirited > 0); set($("#spiritText"), B.spirited > 0 ? "신명! 두 배 빨라요" : "신명");
     show($("#combo"), B.combo >= 5); if (B.combo >= 5) set($("#combo"), B.combo + "번 연속");
     all("#skills [data-c]").forEach(function (e) { var c = e.dataset.c; if (!S.party[c]) return; var k = B.sk[c] / G.cdOf(c); css(e, "--p", (k * 100).toFixed(0) + "%"); set($("i", e), B.sk[c] > 0 ? String(Math.ceil(B.sk[c])) : ""); e.classList.toggle("ready", B.sk[c] <= 0); });
   }
@@ -81,10 +82,14 @@
     } else if (tab === "ally") {
       var miss = D.ORDER.filter(function (c) { return !S.party[c]; }), when = Object.keys(D.JOIN).map(Number).slice(4 - miss.length);
       h = '<ul class="rows">' + D.ORDER.slice().sort(function (a, b) { return (S.party[b] ? 1 : 0) - (S.party[a] ? 1 : 0) || (b === S.lead) - (a === S.lead); }).map(function (c) { var C = D.CLASSES[c]; return S.party[c] ? "<li>" + pic(c, "who") + "<div><b>" + C.name + ' <span data-v="n-' + c + '"></span></b><small>' + C.role + "<br>" + C.skill.name + ": " + C.skill.text + '</small></div><button type="button" class="buy" data-ally="' + c + '"><span>키우기</span><b data-v="c-' + c + '"></b></button></li>' : '<li class="off">' + pic(c, "who") + "<div><b>" + C.name + "</b><small>" + D.PASSES[when[miss.indexOf(c)] - 1].name + "를 넘으면 만나요</small></div></li>"; }).join("") + '</ul><p class="hint">한 번 키우면 공격과 기술이 15% 세져요. 떡은 할 일과 고개에서 얻어요</p>';
+    } else if (tab === "fold") {
+      var found = S.folds.reduce(function (n, b, i) { return n + 6 - G.lack(S, i).length; }, 0), whole = found === 72, sum = {}; D.FOLDS.forEach(function (f, i) { if (S.folds[i] === 63) sum[f.k] = (sum[f.k] || 0) + f.v; });
+      h = '<p class="count"><span>조각 <b>' + found + "</b> / 72</span><span>먹 <b>" + fmt(S.ink) + "</b></span></p>" + (whole ? '<button type="button" class="sub wide" data-do="screen" aria-pressed="' + S.screen + '">싸움 배경에 병풍 펴기 <b>' + (S.screen ? "켬" : "끔") + "</b></button>" : "") + (Object.keys(sum).length ? '<p class="sum">' + Object.keys(sum).map(function (k) { return D.BONUS[k] + " +" + sum[k] + "%"; }).join(" · ") + "</p>" : "");
+      h += '<div class="folds">' + D.FOLDS.map(function (f, i) { var n = 6 - G.lack(S, i).length, on = G.reached(S, i); return '<button type="button" data-fold="' + i + '" class="' + (n === 6 ? "full" : on ? "" : "far") + '" aria-label="' + (on ? f.name + ", 여섯 조각 가운데 " + n + "개" : (i + 1) + "번째 폭, 아직 못 간 고개") + '"><canvas data-n="' + i + '" width="1" height="1" aria-hidden="true"></canvas><span>' + (n === 6 ? "완성" : on ? n + " / 6" : "???") + "</span></button>"; }).join("") + '</div><p class="hint">고개마다 적과 우두머리가 가끔 조각을 떨어뜨려요. 또 나온 조각은 먹이 되고, 먹 ' + D.INK_COST + "으로 없는 조각을 그려요</p>";
     } else {
       var I = G.info(S.best), lap = I.lap; h = (lap ? '<p class="hint">' + (lap + 1) + "바퀴째 넘는 중이에요</p>" : "") + '<ol class="road">' + D.PASSES.map(function (P, i) { var st = i < I.pass ? "past" : i === I.pass ? "now" : "far", seen = lap || i < I.pass, bg = V.LANDS[i]; return '<li class="' + st + '" style="--a:' + bg.sky[0] + ";--b:" + bg.near + '">' + pic(P.boss) + "<div><b>" + (i + 1) + ". " + (st === "far" && !lap ? "???" : P.name) + "</b><small>" + (st === "past" ? josa(P.title, "을", "를") + " 이겼어요" : st === "now" ? I.step + " / 10" + (I.boss ? " 우두머리 차례" : "") : "아직 못 갔어요") + "</small></div>" + (seen ? '<button type="button" class="sub" data-story="' + i + '">이야기</button>' : "") + "</li>"; }).join("") + "</ol>";
     }
-    T.innerHTML = h; pics(T); shown = tab + (item ? 1 : 0); up(true);
+    T.innerHTML = h; pics(T); if (tab === "fold") foldsUp(); shown = tab + (item ? 1 : 0); up(true);
   }
   function val(k, t) { set($('[data-v="' + k + '"]'), t); }
   function can(e, v) { if (e && e.getAttribute("aria-disabled") !== String(!v)) e.setAttribute("aria-disabled", !v); }
@@ -93,7 +98,7 @@
     var st, k, T; if (tab === "bag") { val("sacks", fmt(S.sacks) + "개"); can($('[data-do="open"]'), S.sacks > 0); can($('[data-do="up"]'), S.gold >= G.sackCost(S.sackLv)); }
     else if (tab === "train") { st = G.stats(S); for (k in D.TRAIN) { T = D.TRAIN[k]; var n = S.train[k], end = T.max && n >= T.max; val("n-" + k, n + "단계"); val("t-" + k, k === "atk" ? "공격 " + fmt(st.atk) : k === "hp" ? "체력 " + fmt(st.hp) : k === "crit" ? "치명타 확률 " + (st.crit * 100).toFixed(1) + "%" : k === "critd" ? "치명 피해 " + Math.round(st.critd * 100) + "%" : "버는 엽전 " + Math.round(st.gold * 100) + "%"); val("c-" + k, end ? "끝" : fmt(G.trainCost(S, k))); can($('[data-train="' + k + '"]'), !end && S.gold >= G.trainCost(S, k)); } }
     else if (tab === "ally") for (k in S.party) { val("n-" + k, S.party[k] + "단계"); val("c-" + k, "떡 " + G.allyCost(S, k)); can($('[data-ally="' + k + '"]'), S.rice >= G.allyCost(S, k)); }
-    var dot = { bag: (S.sacks > 0 && !S.self) || item || (S.sackLv < 15 && S.gold >= G.sackCost(S.sackLv)), train: S.gold >= Math.min(G.trainCost(S, "atk"), G.trainCost(S, "hp")), ally: Object.keys(S.party).some(function (c) { return S.rice >= G.allyCost(S, c); }), road: false }; all("#nav button").forEach(function (e) { show($("i", e), !!dot[e.dataset.tab]); });
+    var dot = { bag: (S.sacks > 0 && !S.self) || item || (S.sackLv < 15 && S.gold >= G.sackCost(S.sackLv)), train: S.gold >= Math.min(G.trainCost(S, "atk"), G.trainCost(S, "hp")), ally: Object.keys(S.party).some(function (c) { return S.rice >= G.allyCost(S, c); }), road: false, fold: S.ink >= D.INK_COST && S.folds.some(function (b, i) { return b !== 63 && G.reached(S, i); }) }; all("#nav button").forEach(function (e) { show($("i", e), !!dot[e.dataset.tab]); });
   }
   function no(t, s) { N.play("no"); toast(t, s, 1300); }
   function doOpen() { if (item) return; item = G.open(S); if (!item) return no("보따리가 없어요", "적을 물리치면 떨어져요"); N.play("bag", item.g); if (tab === "bag") { draw(); var b = $("#tab .go"); if (b) b.focus({ preventScroll: true }); } }
@@ -104,6 +109,17 @@
   function selfOpen(quiet) { for (var n = Math.floor(S.sacks / 100); n > 0 && !item; n--) { var x = G.open(S); if (G.gain(S, x) > 0) G.wear(S, x); else G.sell(S, x); } if (!item) item = G.open(S); if (!item) return; var it = item, g = G.gain(S, it); item = null; if (quiet) { if (g > 0) G.wear(S, it); else G.sell(S, it); return; } if (g > 0) { G.wear(S, it); N.play("bag", it.g); toast(josa(D.SLOTS[it.slot].names[it.g], "으로", "로").replace(/([가-힣])으로$/, function (m, c) { return (c.charCodeAt(0) - 44032) % 28 === 8 ? c + "로" : m; }) + " 갈아입었어요", "힘 ▲ " + fmt(g), 1200); } else G.sell(S, it); if (tab === "bag") { var a = document.activeElement, d = a && a.dataset.do; draw(); if (d) { a = $('[data-do="' + d + '"]'); if (a) a.focus({ preventScroll: true }); } } }
   function buy(e) { var d = e.dataset, ok; if (d.train) { ok = G.train(S, d.train); if (!ok) no(D.TRAIN[d.train].max && S.train[d.train] >= D.TRAIN[d.train].max ? "끝까지 올렸어요" : "엽전이 모자라요"); } else { ok = G.ally(S, d.ally); if (!ok) no("떡이 모자라요", "할 일을 하면 떡을 받아요"); } if (ok) { N.play("train"); up(); questUp(); e.classList.remove("pop"); void e.offsetWidth; e.classList.add("pop"); } return ok; }
 
+  /* ---------- 병풍 ---------- */
+  function foldUp(c) { var n = +c.dataset.n, w = Math.round(c.clientWidth * Math.min(2, window.devicePixelRatio || 1)), h = Math.round(w * FOLD.H / FOLD.W); if (!w) return; if (c.width !== w) { c.width = w; c.height = h; } FOLD.draw(c, n, S.folds[n]); }
+  function foldsUp() { all("#tab canvas[data-n]").forEach(foldUp); }
+  function foldOpen(n) {
+    var f = D.FOLDS[n], P = D.PASSES[n], left = G.lack(S, n).length, on = G.reached(S, n), here = S.visit === n; FOLD.work(n);
+    panel('<div class="bigfold"><canvas data-n="' + n + '" width="1" height="1" role="img" aria-label="' + (on ? f.name : "아직 모르는 그림") + '"></canvas><div><h2>' + (on ? f.name : "???") + '</h2><p class="lead">' + (n + 1) + ". " + (on ? P.name : "아직 못 간 고개") + "</p><dl><dt>모은 조각</dt><dd>" + (6 - left) + " / 6</dd><dt>" + (left ? "다 모으면" : "늘 붙는 보너스") + "</dt><dd>" + D.BONUS[f.k] + " +" + f.v + '%</dd></dl><div class="acts">' +
+      (left && on ? '<button type="button" class="go" data-f="brush" aria-disabled="' + (S.ink < D.INK_COST) + '">먹 ' + D.INK_COST + "으로 그리기 <small>가진 먹 " + fmt(S.ink) + "</small></button>" : "") + (left && G.canVisit(S, n) ? here ? '<p class="how">지금 이 고개에서 찾고 있어요</p>' : '<button type="button" class="sub" data-f="visit">이 고개로 찾으러 가기</button>' : left ? '<p class="how">' + (on ? "지금 넘는 고개예요. 싸우다 보면 나와요" : "앞 고개부터 넘어야 해요") + "</p>" : "") + '<button type="button" class="sub" data-f="close" data-first>닫기</button></div></div></div>', "fold");
+    foldUp($("#panel canvas")); $("#panel").onclick = function (e) { var b = e.target.closest("[data-f]"); if (!b) return; if (b.dataset.f === "close") { panel(); var t = $('[data-fold="' + n + '"]'); if (t) t.focus({ preventScroll: true }); } else if (b.dataset.f === "visit") { G.visit(S, B, n); drain(); panel(); toast(P.name, "조각을 찾으러 왔어요", 1800); N.play("tap"); }
+      else if (G.brush(S, n)) { N.play(S.folds[n] === 63 ? "win" : "quest"); draw(); up(); foldOpen(n); b = $('[data-f="brush"]'); if (b) b.focus({ preventScroll: true }); } else N.play("no"); };
+  }
+
   /* ---------- 큰 안내판 ---------- */
   function panel(h, cls) { var p = $("#panel"); open = !!h; if (!h) { p.hidden = true; $("#app").inert = false; return; } p.className = "panel " + (cls || ""); p.innerHTML = h; p.hidden = false; $("#app").inert = true; pics(p); p.scrollTop = 0; var b = $("[data-first]", p) || $("button", p); if (b) b.focus({ preventScroll: true }); }
   function title() {
@@ -111,7 +127,7 @@
     panel(h(), "title"); $("#panel").onclick = function (e) { var j = e.target.closest("[data-job]"); if (j) { pick = j.dataset.job; panel(h(), "title"); $('[data-job="' + pick + '"]').focus(); N.wake(); N.play("train"); } else if (e.target.closest("[data-start]")) { N.wake(); start(G.fresh(pick)); } };
   }
   function menu() { panel('<h2>메뉴</h2><p class="lead">자동으로 저장돼요. 이 브라우저에만 남아서, 방문 기록을 지우면 함께 지워져요.</p><dl class="score"><div><dt>함께한 시간</dt><dd>' + span(S.time) + "</dd></div><div><dt>물리친 적</dt><dd>" + fmt(S.count.kill) + "</dd></div><div><dt>푼 보따리</dt><dd>" + fmt(S.count.open) + '</dd></div></dl><div class="acts"><button type="button" class="go" data-m="close" data-first>돌아가기</button><button type="button" class="sub" data-m="sound" aria-pressed="' + loud + '">소리 ' + (loud ? "켬" : "끔") + '</button></div><p class="how">숫자 1~5는 기술, 스페이스는 보따리 풀기, 엔터는 때리기예요.</p><div class="acts end"><button type="button" class="plain" data-m="reset">처음부터 다시 하기</button></div>', "menu"); $("#panel").onclick = function (e) { var b = e.target.closest("[data-m]"); if (!b) return; var m = b.dataset.m; if (m === "close") panel(); else if (m === "sound") { loud = !loud; sound(); menu(); $('[data-m="sound"]').focus(); } else if (m === "reset") panel('<h2>정말 처음부터 할까요?</h2><p class="lead">장비, 동료, 지금까지 넘은 고개가 모두 사라져요. 되돌릴 수 없어요.</p><div class="acts"><button type="button" class="sub" data-m="close" data-first>그만두기</button><button type="button" class="go" data-m="wipe">모두 지우고 새로 하기</button></div>', "menu"); else if (m === "wipe") { try { localStorage.removeItem(KEY); } catch (x) { } S = B = null; item = null; talk = []; speak(); $("#app").hidden = true; N.music(false); title(); } }; }
-  function welcome(w) { panel('<h2>다녀오셨어요?</h2><p class="lead">' + span(w.t) + " 동안 계속 싸웠어요." + (w.to > w.from ? " " + place(w.from) + "에서 " + place(w.to) + "까지 왔어요!" : "") + '</p><ul class="loot"><li>' + pic("coin") + "<b>" + fmt(w.gold) + "</b><span>엽전</span></li>" + (w.sacks ? "<li>" + pic("bag") + "<b>" + fmt(w.sacks) + "</b><span>보따리</span></li>" : "") + '</ul><div class="acts"><button type="button" class="go" data-first>고마워!</button></div>', "back"); $("#panel").onclick = function (e) { if (e.target.closest("button")) { N.wake(); N.play("quest"); panel(); N.music(loud, false); } }; }
+  function welcome(w) { panel('<h2>다녀오셨어요?</h2><p class="lead">' + span(w.t) + " 동안 계속 싸웠어요." + (w.to > w.from ? " " + place(w.from) + "에서 " + place(w.to) + "까지 왔어요!" : "") + '</p><ul class="loot"><li>' + pic("coin") + "<b>" + fmt(w.gold) + "</b><span>엽전</span></li>" + (w.sacks ? "<li>" + pic("bag") + "<b>" + fmt(w.sacks) + "</b><span>보따리</span></li>" : "") + (w.pieces ? "<li>" + pic("fold") + "<b>" + fmt(w.pieces) + "</b><span>그림 조각</span></li>" : "") + '</ul><div class="acts"><button type="button" class="go" data-first>고마워!</button></div>', "back"); $("#panel").onclick = function (e) { if (e.target.closest("button")) { N.wake(); N.play("quest"); panel(); N.music(loud, false); } }; }
   function sound() { N.mute(!loud); if (loud) { N.wake(); } N.music(loud && !!S, false); try { localStorage.setItem(PREF, loud ? "1" : "0"); } catch (e) { } }
 
   /* ---------- 시작과 한 장면 ---------- */
@@ -120,13 +136,13 @@
   function tick(dt) { if (talk.length && !open) { readT -= dt; if (readT <= 0) next(); } var fight = !talk.length || open; if (fight && !V.held()) { G.step(S, B, dt); if (S.self) { selfT -= dt; if (selfT <= 0) { selfT = S.sacks > 60 ? .35 : .9; if (S.sacks > 0 || item) selfOpen(false); } } drain(); } }
   function frame(now) {
     requestAnimationFrame(frame); var dt = Math.min(.05, Math.max(0, (now - last) / 1000)); last = now; if (!S || !B) return; if (Date.now() - mark > 1000) catchUp(); mark = Date.now(); if (gone) greet(); tick(dt); V.draw(S, B, dt, talk.length > 0 && !open); if (talk.length) speak(); hud();
-    uiT -= dt; if (uiT <= 0) { uiT = .25; up(); questUp(); if (tab === "road" && frame.best !== S.best) { frame.best = S.best; draw(); } if (tab === "bag" && frame.can !== selfOk()) { frame.can = selfOk(); draw(); } } warmT -= dt; if (warmT <= 0) { warmT = .12; V.warm(S); } saveT += dt; if (saveT > 5) { saveT = 0; save(); }
+    if (tab === "fold" && FOLD.work() >= 0) foldsUp(); uiT -= dt; if (uiT <= 0) { uiT = .25; up(); questUp(); if (tab === "road" && frame.best !== S.best) { frame.best = S.best; draw(); } if (tab === "bag" && frame.can !== selfOk()) { frame.can = selfOk(); draw(); } } warmT -= dt; if (warmT <= 0) { warmT = .12; V.warm(S); } saveT += dt; if (saveT > 5) { saveT = 0; save(); }
   }
   /* ---------- 화면을 벗어나도 계속 ----------
      가린 탭에서는 그리기가 멈추고 타이머도 느려진다. 그래서 '몇 번 불렸나'가 아니라 '실제로 얼마나 지났나'만큼 규칙을 돌린다.
      휴대폰은 앱을 바꾸면 페이지를 재우므로, 깨어난 순간 밀린 만큼 한꺼번에 돌린다. 며칠 치라 2.5초 안에 못 끝내면, 남은 시간은 마지막 한두 시간의 벌이가 이어졌다고 셈한다 */
   function catchUp() {
-    var now = Date.now(), t = (now - mark) / 1000, at = performance.now(), done = 0, old = { t: 0, gold: S ? S.gold : 0, sacks: S ? S.sacks : 0 }, cur = old, l, i; mark = now; if (!S || !B || t <= 0) return; if (!gone) gone = { at: now - t * 1000, gold: S.gold, sacks: S.sacks, best: S.best };
+    var now = Date.now(), t = (now - mark) / 1000, at = performance.now(), done = 0, old = { t: 0, gold: S ? S.gold : 0, sacks: S ? S.sacks : 0 }, cur = old, l, i; mark = now; if (!S || !B || t <= 0) return; if (!gone) gone = { at: now - t * 1000, gold: S.gold, sacks: S.sacks, pieces: S.count.piece, best: S.best };
     while (done < t) {
       G.step(S, B, .1); done += .1; if (S.self) { selfT -= .1; if (selfT <= 0) { selfT = S.sacks > 60 ? .35 : .9; if (S.sacks > 0 || item) selfOpen(true); } }
       l = B.log.splice(0); for (i = 0; i < l.length; i++) { if (l[i].t === "stage") enter(l[i].s); else if (l[i].t === "passed" && l[i].lap === 0) told(l[i].pass); else if (l[i].t === "join") met(l[i].c); }
@@ -136,7 +152,7 @@
     // 여러 고개를 넘었으면 이야기는 마지막 것만 들려준다. 나머지는 '고갯길'에서 다시 볼 수 있다
     talk = talk.filter(function (x, n) { return x.keep || n >= talk.length - 4; }); if (now - (catchUp.at || 0) > 5000) { catchUp.at = now; save(); }
   }
-  function greet() { var w = { t: (Date.now() - gone.at) / 1000, gold: Math.max(0, S.gold - gone.gold), sacks: Math.max(0, S.sacks - gone.sacks), from: gone.best, to: S.best }; gone = null; refresh(); if (w.t >= 120 && !open) welcome(w); }
+  function greet() { var w = { t: (Date.now() - gone.at) / 1000, gold: Math.max(0, S.gold - gone.gold), sacks: Math.max(0, S.sacks - gone.sacks), pieces: S.count.piece - gone.pieces, from: gone.best, to: S.best }; gone = null; refresh(); if (w.t >= 120 && !open) welcome(w); }
   function refresh() { V.land(G.info(S.stage).pass, true); skillsUp(); draw(); questUp(); N.music(loud && !document.hidden, G.info(S.stage).boss); }
 
   /* ---------- 조작 ---------- */
@@ -145,22 +161,22 @@
   $("#next").addEventListener("click", next); $("#skip").addEventListener("click", function () { while (talk.length) next(); }); $("#again").addEventListener("click", again); $("#menu").addEventListener("click", menu); $("#quest").addEventListener("click", questGo);
   $("#skills").addEventListener("click", function (e) { var b = e.target.closest("button"); if (!b) return; N.wake(); if (b.id === "auto") { S.auto = !S.auto; b.setAttribute("aria-pressed", S.auto); set($("b", b), S.auto ? "켬" : "끔"); return; } if (!talk.length && G.skill(S, B, b.dataset.c, true)) drain(); });
   $("#nav").addEventListener("click", function (e) { var b = e.target.closest("button"); if (b) go(b.dataset.tab); });
-  $("#nav").addEventListener("keydown", function (e) { var d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0; if (!d) return; var i = TABS.findIndex(function (t) { return t[0] === tab; }); go(TABS[(i + d + 4) % 4][0]); $("#t-" + tab).focus(); });
+  $("#nav").addEventListener("keydown", function (e) { var d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0; if (!d) return; var i = TABS.findIndex(function (t) { return t[0] === tab; }); go(TABS[(i + d + TABS.length) % TABS.length][0]); $("#t-" + tab).focus(); });
   var hold = 0, held = false; function let_() { clearTimeout(hold); hold = 0; }
   $("#tab").addEventListener("pointerdown", function (e) { var b = e.target.closest("[data-train]"); held = false; let_(); if (!b || e.button) return; hold = setTimeout(function rep() { held = true; if (b.isConnected && S && buy(b)) hold = setTimeout(rep, 75); }, 380); });
   ["pointerup", "pointercancel", "blur"].forEach(function (n) { window.addEventListener(n, let_); }); $("#tab").addEventListener("contextmenu", function (e) { if (e.target.closest("[data-train]")) e.preventDefault(); });
   $("#tab").addEventListener("click", function (e) {
     var b = e.target.closest("button"); if (!b) return; N.wake(); var d = b.dataset; if (d.train || d.ally) { if (held) { held = false; return; } buy(b); return; }
-    if (d.do === "open") doOpen(); else if (d.do === "wear") settle(true); else if (d.do === "sell") settle(false); else if (d.do === "self") { S.self = !S.self; draw(); $('[data-do="self"]').focus({ preventScroll: true }); } else if (d.do === "up") { if (G.upSack(S)) { N.play("quest"); toast("보따리 등급 " + S.sackLv, "좋은 물건이 더 잘 나와요", 1600); draw(); var u = $('[data-do="up"]'); if (u) u.focus({ preventScroll: true }); } else no("엽전이 모자라요"); }
+    if (d.fold) { N.play("train"); foldOpen(+d.fold); return; } if (d.do === "screen") { S.screen = !S.screen; draw(); $('[data-do="screen"]').focus({ preventScroll: true }); return; } if (d.do === "open") doOpen(); else if (d.do === "wear") settle(true); else if (d.do === "sell") settle(false); else if (d.do === "self") { S.self = !S.self; draw(); $('[data-do="self"]').focus({ preventScroll: true }); } else if (d.do === "up") { if (G.upSack(S)) { N.play("quest"); toast("보따리 등급 " + S.sackLv, "좋은 물건이 더 잘 나와요", 1600); draw(); var u = $('[data-do="up"]'); if (u) u.focus({ preventScroll: true }); } else no("엽전이 모자라요"); }
     else if (d.story) { var P = D.PASSES[d.story]; delete S.told["re"]; say("re", P.in.concat(P.out), +d.story); delete S.told["re"]; speak(); }
     questUp();
   });
   window.addEventListener("keydown", function (e) {
-    if (!S || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return; if (open) { if (e.key === "Escape" && $("#panel").classList.contains("menu")) panel(); return; } if (talk.length) { if (e.key === "Escape") while (talk.length) next(); return; }
+    if (!S || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return; if (open) { if (e.key === "Escape" && /menu|fold/.test($("#panel").className)) panel(); return; } if (talk.length) { if (e.key === "Escape") while (talk.length) next(); return; }
     var n = "12345".indexOf(e.key); if (n >= 0 && e.key) { N.wake(); if (G.skill(S, B, D.ORDER[n], true)) drain(); return; } var on = document.activeElement, btn = on && on.tagName === "BUTTON";
     if (e.key === "Enter" && !btn) { e.preventDefault(); hitNow(); } else if (e.key === " " && !btn) { e.preventDefault(); N.wake(); if (tab !== "bag") go("bag"); if (item) settle(G.gain(S, item) > 0); else doOpen(); } else if (e.key === "Escape") menu();
   });
-  window.addEventListener("resize", function () { size(); pics(document); }); if (window.ResizeObserver) new ResizeObserver(size).observe($("#stage"));
+  window.addEventListener("resize", function () { size(); pics(document); if (S && tab === "fold") foldsUp(); }); if (window.ResizeObserver) new ResizeObserver(size).observe($("#stage"));
   document.addEventListener("visibilitychange", function () { if (document.hidden) { save(); N.music(false); } else if (S) N.music(loud, G.info(S.stage).boss); }); window.addEventListener("pagehide", save);
   setInterval(function () { if (S && B && Date.now() - mark > 900) catchUp(); }, 1000);
   still.addEventListener("change", function () { V.calm(still.matches); });

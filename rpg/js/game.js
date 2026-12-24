@@ -2,10 +2,10 @@
 (function () {
   "use strict";
   var D = window.DATA, rnd = Math.random;
-  var TUNE = { hp: 26, hpG: 1.27, atk: 2.6, atkG: 1.22, gold: 2, goldG: 1.15, item: 5.5, itemG: 1.135, boss: 10, bossAtk: 2.3, drop: .3, bend: 50, soft: .71 };
+  var TUNE = { hp: 26, hpG: 1.27, atk: 2.6, atkG: 1.22, gold: 2, goldG: 1.15, item: 5.5, itemG: 1.135, boss: 10, bossAtk: 2.3, drop: .3, piece: .007, bossPiece: .15, bend: 50, soft: .71 };
 
   var BORN = Date.UTC(2026, 11, 1);                    // 게임이 생기기 전 시각이 저장돼 있으면 잘못된 값이다
-  function fresh(cls) { return { v: 1, lead: cls, party: (function () { var p = {}; p[cls] = 1; return p; })(), gold: 0, rice: 0, sacks: 5, sackLv: 1, stage: 1, best: 1, push: true, fail: 0, train: { atk: 0, hp: 0, crit: 0, critd: 0, gold: 0 }, gear: {}, count: { open: 0, tap: 0, train: 0, skill: 0, ally: 0, spirit: 0, kill: 0 }, quest: 0, told: {}, auto: false, self: false, pend: null, done: false, time: 0, seen: Date.now() }; }
+  function fresh(cls) { return { v: 1, lead: cls, party: (function () { var p = {}; p[cls] = 1; return p; })(), gold: 0, rice: 0, sacks: 5, sackLv: 1, stage: 1, best: 1, push: true, fail: 0, train: { atk: 0, hp: 0, crit: 0, critd: 0, gold: 0 }, gear: {}, count: { open: 0, tap: 0, train: 0, skill: 0, ally: 0, spirit: 0, kill: 0, piece: 0 }, folds: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], ink: 0, screen: false, visit: -1, quest: 0, told: {}, auto: false, self: false, pend: null, done: false, time: 0, seen: Date.now() }; }
   function num(v, d, lo, hi) { return typeof v === "number" && isFinite(v) ? Math.max(lo === undefined ? -1e300 : lo, Math.min(hi === undefined ? 1e300 : hi, v)) : d; }
   function own(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
   function safe(k, i) { if (!i || !own(D.SLOTS, k) || !D.GRADES[i.g] || !(i.lv >= 1) || !isFinite(i.lv)) return null; var it = { slot: k, g: i.g | 0, lv: Math.min(9999, Math.floor(i.lv)), q: num(i.q, 1, .8, 1.2) }; if (i.sub && own(D.SUBS, i.sub)) { it.sub = i.sub; it.sv = num(i.sv, 1, 0, 60); } return it; }
@@ -14,7 +14,10 @@
     if (!r || typeof r !== "object" || D.ORDER.indexOf(r.lead) < 0 || !r.party || typeof r.party !== "object") return null; var s = fresh(r.lead), k;
     D.ORDER.forEach(function (c) { if (r.party[c]) s.party[c] = Math.floor(num(r.party[c], 1, 1, 9999)); });
     ["gold", "rice", "sacks", "fail", "time"].forEach(function (n) { s[n] = num(r[n], s[n], 0); }); s.sacks = Math.floor(s.sacks); s.rice = Math.floor(s.rice); s.sackLv = Math.floor(num(r.sackLv, 1, 1, 15)); s.best = Math.floor(num(r.best, 1, 1, 9999)); s.stage = Math.floor(num(r.stage, 1, 1, s.best)); s.quest = Math.floor(num(r.quest, 0, 0, 1e6));
-    s.push = r.push !== false; s.auto = r.auto === true; s.self = r.self === true; s.done = r.done === true; s.seen = r.seen > BORN ? num(r.seen, Date.now()) : Date.now();
+    s.push = r.push !== false; s.screen = r.screen === true; s.ink = Math.floor(num(r.ink, 0, 0));
+    // 병풍이 생기기 전 기록이면, 이미 이긴 우두머리마다 한 조각씩 준다
+    if (Array.isArray(r.folds)) s.folds = s.folds.map(function (z, i) { return num(r.folds[i], 0, 0, 63) & 63; }); else for (k = 0; k < Math.min(12, passOf(s.best)); k++) { s.folds[k] = 1 << k % 6; }
+    s.visit = Math.floor(num(r.visit, -1, -1, 11)); if (!canVisit(s, s.visit)) s.visit = -1; if (s.visit >= 0 && passOf(s.stage) !== s.visit) s.stage = s.visit * D.STEPS + 1; s.auto = r.auto === true; s.self = r.self === true; s.done = r.done === true; s.seen = r.seen > BORN ? num(r.seen, Date.now()) : Date.now();
     for (k in s.train) s.train[k] = Math.floor(num(r.train && r.train[k], 0, 0, D.TRAIN[k].max || 1e5)); for (k in s.count) s.count[k] = Math.floor(num(r.count && r.count[k], 0, 0));
     for (k in D.SLOTS) { var i = safe(k, r.gear && r.gear[k]); if (i) s.gear[k] = i; } if (r.pend) s.pend = safe(r.pend.slot, r.pend);
     if (r.told && typeof r.told === "object") for (k in r.told) if (r.told[k] === true) s.told[k] = true; return s;
@@ -27,7 +30,7 @@
   function stats(S, swap) {
     var a = 9, h = 110, k, g = S.gear; if (swap) { g = {}; for (k in S.gear) g[k] = S.gear[k]; g[swap.slot] = swap; } var T = S.train, x = { crit: 0, critd: 0, gold: 0, skill: 0, boss: 0 };
     for (k in g) { var w = worth(g[k]); a += w.atk; h += w.hp; if (g[k].sub) x[g[k].sub] += g[k].sv; }
-    a *= 1 + T.atk * D.TRAIN.atk.unit / 100; h *= 1 + T.hp * D.TRAIN.hp.unit / 100; var crit = Math.min(.75, .05 + T.crit * .005 + x.crit / 100), critd = 1.8 + T.critd * .04 + x.critd / 100, team = 0, dps = 0;
+    a *= 1 + T.atk * D.TRAIN.atk.unit / 100; h *= 1 + T.hp * D.TRAIN.hp.unit / 100; var F = { atk: 0, hp: 0 }; D.FOLDS.forEach(function (f, i) { if (S.folds[i] === 63) { if (f.k in F) F[f.k] += f.v; else x[f.k] += f.v; } }); a *= 1 + F.atk / 100; h *= 1 + F.hp / 100; var crit = Math.min(.75, .05 + T.crit * .005 + x.crit / 100), critd = 1.8 + T.critd * .04 + x.critd / 100, team = 0, dps = 0;
     for (k in S.party) { var C = D.CLASSES[k], m = 1 + .15 * (S.party[k] - 1); team += .2 * m; dps += C.mul / C.every * m * (C.all ? 1.8 : 1); }
     h *= .8 + team; return { atk: a, hp: h, crit: crit, critd: critd, gold: 1 + T.gold * .05 + x.gold / 100 + (S.party.gwangdae ? D.CLASSES.gwangdae.gold * (1 + .1 * (S.party.gwangdae - 1)) : 0), skill: 1 + x.skill / 100, boss: 1 + x.boss / 100, power: Math.round(a * dps * (1 + crit * (critd - 1)) * (1 + x.boss / 500 + x.skill / 500 + x.gold / 900) * 3 + h * .5) };
   }
@@ -49,8 +52,17 @@
   function alive(B) { return B.foes.filter(function (f) { return f.hp > 0; }); }
   function hit(S, B, f, mul, by, st, sure) {
     if (!f || f.hp <= 0) return; var c = sure || rnd() < st.crit, n = st.atk * mul * (c ? st.critd : 1) * (f.boss ? st.boss : 1) * (.92 + rnd() * .16); f.hp -= n; B.log.push({ t: "hit", f: f.n, n: n, crit: c, by: by });
-    if (f.hp <= 0) { var I = info(S.stage), g = goldAt(S.stage) * (f.boss ? 12 : 1) * st.gold * (B.dance > 0 ? 2 : 1); S.gold += g; S.count.kill++; B.log.push({ t: "die", f: f.n, id: f.id, gold: g, boss: f.boss }); if (!f.boss && rnd() < TUNE.drop) { S.sacks++; B.log.push({ t: "sack", f: f.n }); } if (f.boss) { S.sacks += 5; } }
+    if (f.hp <= 0) { var I = info(S.stage), g = goldAt(S.stage) * (f.boss ? 12 : 1) * st.gold * (B.dance > 0 ? 2 : 1); S.gold += g; S.count.kill++; B.log.push({ t: "die", f: f.n, id: f.id, gold: g, boss: f.boss }); if (!f.boss && rnd() < TUNE.drop) { S.sacks++; B.log.push({ t: "sack", f: f.n }); } if (f.boss) { S.sacks += 5; if (S.stage === S.best || rnd() < TUNE.bossPiece) piece(S, B, I.pass, f.n, S.stage === S.best); } else if (rnd() < TUNE.piece) piece(S, B, I.pass, f.n); }
   }
+  /* ---------- 병풍 조각 ---------- */
+  function lack(S, p) { var l = [], i; for (i = 0; i < 6; i++) if (!(S.folds[p] >> i & 1)) l.push(i); return l; }
+  // 이미 있는 조각이 또 나오면 먹이 된다. 우두머리를 처음 이기면 꼭 없는 조각이 나온다
+  function piece(S, B, p, n, sure) { var l = lack(S, p), i = sure && l.length ? l[Math.floor(rnd() * l.length)] : Math.floor(rnd() * 6), fresh = l.indexOf(i) >= 0; S.count.piece++; if (fresh) S.folds[p] |= 1 << i; else S.ink++; B.log.push({ t: "piece", p: p, i: i, dup: !fresh, f: n, full: fresh && S.folds[p] === 63 }); }
+  function reached(S, p) { return passOf(S.best) >= p; }
+  function brush(S, p) { var l = lack(S, p); if (!l.length || S.ink < D.INK_COST || !reached(S, p)) return false; S.ink -= D.INK_COST; S.folds[p] |= 1 << l[Math.floor(rnd() * l.length)]; return true; }
+  function canVisit(S, p) { return p >= 0 && p < 12 && passOf(S.best) > p; }
+  // 넘은 고개로 돌아가 1판부터 10판까지 되풀이한다
+  function visit(S, B, p) { if (!canVisit(S, p)) return false; S.visit = p; S.stage = p * D.STEPS + 1; begin(S, B); return true; }
   function mulOf(S, c) { return D.CLASSES[c].mul * (1 + .15 * (S.party[c] - 1)); }
   function strike(S, B, c, st) {
     var C = D.CLASSES[c], l = alive(B); if (!l.length) return; B.log.push({ t: "act", c: c, f: l[0].n });
@@ -88,14 +100,14 @@
     if (B.hp <= 0 || (info(S.stage).boss && B.limit <= 0 && alive(B).length)) return lose(S, B);
     if (!alive(B).length) { B.wave++; if (info(S.stage).boss || B.wave >= 3) clear(S, B); else { heal(B, B.max * .12); B.phase = "walk"; B.t = .9; B.log.push({ t: "go" }); } }
   }
-  function lose(S, B) { var I = info(S.stage); B.log.push({ t: "lose", time: B.hp > 0, boss: I.boss }); S.push = false; S.fail = stats(S).power; S.stage = Math.max(1, S.stage - 1); if (info(S.stage).boss && S.stage > 1) S.stage--; B.hp = Math.max(0, B.hp); B.phase = "rest"; B.t = 1.6; }
+  function lose(S, B) { var I = info(S.stage); B.log.push({ t: "lose", time: B.hp > 0, boss: I.boss }); if (S.visit >= 0) { S.stage = Math.max(S.visit * D.STEPS + 1, S.stage - 1); B.hp = Math.max(0, B.hp); B.phase = "rest"; B.t = 1.6; return; } S.push = false; S.fail = stats(S).power; S.stage = Math.max(1, S.stage - 1); if (info(S.stage).boss && S.stage > 1) S.stage--; B.hp = Math.max(0, B.hp); B.phase = "rest"; B.t = 1.6; }
   function clear(S, B) {
     var I = info(S.stage), first = S.stage === S.best; B.log.push({ t: "clear", s: S.stage, first: first, boss: I.boss });
     if (first) { S.best++; if (I.boss) { S.rice += 10 + 4 * passOf(S.stage); B.log.push({ t: "passed", pass: I.pass, lap: I.lap }); if (I.pass === 11) S.done = true; if (I.lap === 0 && D.JOIN[I.pass + 1] !== undefined) join(S, B); } else if (I.step === 5) S.rice += 4; }
-    if (S.push) S.stage = Math.min(S.best, S.stage + 1); else if (stats(S).power > S.fail * 1.12) { S.push = true; S.stage = S.best; } B.phase = "rest"; B.t = I.boss ? 1.4 : .5;
+    if (S.visit >= 0) S.stage = I.boss ? S.visit * D.STEPS + 1 : S.stage + 1; else if (S.push) S.stage = Math.min(S.best, S.stage + 1); else if (stats(S).power > S.fail * 1.12) { S.push = true; S.stage = S.best; } B.phase = "rest"; B.t = I.boss ? 1.4 : .5;
   }
   function join(S, B) { var c = D.ORDER.filter(function (k) { return !S.party[k]; })[0]; if (c) { S.party[c] = 1; B.sk[c] = 1; B.log.push({ t: "join", c: c }); } }
-  function challenge(S, B) { S.push = true; S.stage = S.best; begin(S, B); }
+  function challenge(S, B) { S.visit = -1; S.push = true; S.stage = S.best; begin(S, B); }
 
   /* ---------- 보따리 ---------- */
   function odds(l) { var w = [Math.max(6, 74 - 6.2 * l), 22 + 1.2 * l, 3.4 + 2.6 * l, l < 4 ? 0 : (l - 3) * 1.1, l < 8 ? 0 : (l - 7) * .35], s = w.reduce(function (a, b) { return a + b; }, 0); return w.map(function (x) { return x / s; }); }
@@ -121,5 +133,5 @@
     var have = q === "stage" ? S.best : q === "sack" ? S.sackLv : S.count[q]; return { k: q, need: need, have: Math.min(have, need), ok: have >= need, rice: r, sacks: 3 };
   }
   function claim(S) { var q = quest(S); if (!q.ok) return null; S.rice += q.rice; S.sacks += q.sacks; S.quest++; return q; }
-  window.GAME = { TUNE: TUNE, seed: function (f) { rnd = f; }, fresh: fresh, load: load, stats: stats, worth: worth, info: info, battle: battle, begin: begin, step: step, tap: tap, skill: skill, cdOf: cdOf, challenge: challenge, odds: odds, sackCost: sackCost, open: open, gain: gain, price: price, wear: wear, sell: sell, upSack: upSack, trainCost: trainCost, train: train, allyCost: allyCost, ally: ally, quest: quest, claim: claim, alive: alive };
+  window.GAME = { TUNE: TUNE, lack: lack, brush: brush, reached: reached, canVisit: canVisit, visit: visit, seed: function (f) { rnd = f; }, fresh: fresh, load: load, stats: stats, worth: worth, info: info, battle: battle, begin: begin, step: step, tap: tap, skill: skill, cdOf: cdOf, challenge: challenge, odds: odds, sackCost: sackCost, open: open, gain: gain, price: price, wear: wear, sell: sell, upSack: upSack, trainCost: trainCost, train: train, allyCost: allyCost, ally: ally, quest: quest, claim: claim, alive: alive };
 })();
