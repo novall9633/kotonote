@@ -3,7 +3,7 @@
 (function () {
   "use strict";
   var D = window.DATA, A = window.ART, G = window.GAME, INK = A.INK, H = 300, W = 400, TOP = 0, z = 1, cv, c, calm = false, HURT = "#c8402c";
-  var fmt = function (n) { return String(Math.round(n)); }, bmp = {}, land = null, nextLand = null, cam = 0, clock = 0, shake = 0, flash = 0, fade = 0, slow = 0, fx = [], nums = [], air = [], hero = {}, foe = {}, call = null;
+  var fmt = function (n) { return String(Math.round(n)); }, bmp = {}, land = null, nextLand = null, cam = 0, clock = 0, shake = 0, flash = 0, fade = 0, slow = 0, fx = [], nums = [], air = [], hero = {}, foe = {}, call = null, gobHit = 0, gobX = 0, petT = 0;
 
   /* ---------- 고개마다 다른 배경 ---------- */
   // sky 위·아래, far·near 봉우리, land 땅, tree 나무, air 날리는 것, sun/moon, wet 물, bamboo 대나무
@@ -74,7 +74,7 @@
   function add(o) { o.full = o.life; if (fx.length < 220) fx.push(o); }
   function ink(x, y, n, sp, col) { if (calm) n = Math.min(3, n); for (var i = 0; i < n; i++) add({ k: "bit", x: x, y: y, vx: (Math.random() - .35) * sp, vy: -Math.random() * sp * .8 - 20, r: 1.4 + Math.random() * 3.4, c: col || INK, life: .3 + Math.random() * .35 }); }
   function react(e, S, B) {
-    var f, p, h, a;
+    var f, p, h, a, i;
     if (e.f !== undefined) { f = find(B, e.f); if (f) { p = foeAt(f); h = foeH(f); } }
     switch (e.t) {
       case "hit":
@@ -99,6 +99,12 @@
       case "die":
         if (!f) return; add({ k: "die", x: p.x, y: p.y, id: e.id, h: h, boss: e.boss, life: e.boss ? .7 : .3 }); ink(p.x, p.y - h * .4, e.boss ? 40 : 9, e.boss ? 420 : 240); for (a = 0; a < (e.boss ? 22 : 4); a++) add({ k: "coin", x: p.x + (Math.random() - .5) * h * .4, y: p.y - h * .4, vx: (Math.random() - .5) * 170, vy: -110 - Math.random() * 130, g: p.y - 2 + Math.random() * 8, life: .85 + Math.random() * .4 }); if (e.boss) { shake = .6; slow = calm ? 0 : .22; flash = calm ? 0 : .3; } break;
       case "sack": if (f) add({ k: "bag", x: p.x, y: p.y - 20, vy: -220, g: p.y, life: 1.1 }); break;
+      case "warn": shake = Math.max(shake, .12); break;
+      case "guard": if (f) { add({ k: "ring", x: p.x, y: p.y - h * .4, r: 150, life: .45, c: "#e8b93e" }); ink(p.x, p.y - h * .5, 16, 330); } call = { t: "막았다!", life: 1 }; slow = calm ? 0 : .12; flash = calm ? 0 : .14; break;
+      case "cast": call = { t: D.MOVES[e.id], life: 1.2, c: "#2b3a52" }; shake = .4; for (a = 0; a < 14; a++) add({ k: "puff", x: (e.id === "iron" || e.id === "dark" || e.id === "jangseung" ? p.x : cx() - 90) + (Math.random() - .5) * 150, y: 270 - Math.random() * 90, r: 12 + Math.random() * 20, life: .7 + Math.random() * .5, c: { imugi: "70,130,170", drowned: "70,130,170", gumiho: "200,90,120", dark: "50,40,70", reaper: "60,60,80", iron: "120,110,100" }[e.id] || "150,110,70" }); break;
+      case "knock": gobHit = .1; a = gobAt(B); if (a) { ink(a.x, a.y - 40, 4, 240, "#a87a18"); add({ k: "slash", x: a.x, y: a.y - 40, r: 44, a: Math.random() * 6.28, life: .17, w: 11 }); for (i = 0; i < 3; i++) add({ k: "coin", x: a.x, y: a.y - 40, vx: (Math.random() - .5) * 200, vy: -150 - Math.random() * 120, g: a.y, life: .9 }); shake = Math.max(shake, .08); } break;
+      case "gob": a = gobX; for (i = 0; i < 26; i++) add({ k: "coin", x: a, y: 240, vx: (Math.random() - .5) * 380, vy: -160 - Math.random() * 220, g: 276 + Math.random() * 14, life: 1 + Math.random() * .6 }); add({ k: "ring", x: a, y: 250, r: 180, life: .5, c: "#e8b93e" }); call = { t: "잡았다!", life: 1 }; shake = .3; break;
+      case "petact": petT = .3; break;
       case "piece": if (f) add({ k: "piece", dup: e.dup, x: p.x, y: p.y - 24, vy: -270, g: p.y - 4, life: 1.5 }); if (e.full) add({ k: "ring", x: cx(), y: 200, r: 260, life: .7, c: "#e8b93e" }); break;
       case "ouch": if (f) { a = foe[e.f] = foe[e.f] || {}; a.act = .28; a = Object.keys(S.party); a = a[Math.floor(Math.random() * a.length)]; (hero[a] = hero[a] || {}).hurt = .14; } break;
       case "heal": Object.keys(S.party).forEach(function (k) { var q = heroAt(S, k); if (e.n > B.max * .1) add({ k: "plus", x: q.x + (Math.random() - .5) * 20, y: q.y - 74, life: .7 }); }); break;
@@ -107,6 +113,7 @@
       case "stage": setLand(G.info(e.s).pass); break;
     }
   }
+  function gobAt(B) { if (!B.gob) return null; gobX = W + 34 - (1 - B.gob.t / B.gob.full) * (W + 74); return { x: gobX, y: 279 }; }
   function moving(B) { return B.phase === "walk" || B.phase === "come"; }
 
   /* ---------- 그리기 ---------- */
@@ -158,25 +165,28 @@
         if (go) { t = clock * 11 + off; y -= Math.abs(Math.sin(t)) * 7; r = Math.sin(t) * .06; } else { t = Math.sin(clock * 3 + off * 1.3); sy *= 1 + t * .018; sx *= 1 - t * .012; }
         if (a.act > 0) { t = Math.sin((1 - a.act / .26) * 3.14); x += near ? t * 34 : -t * 6; y -= near ? t * 9 : 0; r += near ? t * .22 : -t * .1; } if (a.cast > 0) { t = Math.sin((1 - a.cast / .5) * 3.14); y -= t * 30; sx *= 1 + t * .16; sy *= 1 + t * .16; if (k === "musa") x += t * 60; }
         if (B.spirited > 0) { c.fillStyle = "rgba(220,70,40," + (.16 + Math.sin(clock * 14 + off) * .07) + ")"; c.beginPath(); c.ellipse(x, y - 40, 36, 52, 0, 0, 7); c.fill(); }
-        if (B.phase === "rest" && B.hp <= 0) { r = -.5; y += 6; } shadow(p.x, p.y, 25 * p.s); put(spr(k, 96, 0, false, a.hurt > 0 ? HURT : ""), x, y, sx, sy, r);
+        if (B.held > 0) { x += Math.sin(clock * 30 + off) * 2; r = .16; } if (B.phase === "rest" && B.hp <= 0) { r = -.5; y += 6; } shadow(p.x, p.y, 25 * p.s); put(spr(k, 96, 0, false, a.hurt > 0 ? HURT : ""), x, y, sx, sy, r);
+        if (B.held > 0 || (B.charmT > 0 && B.charm === k)) for (i = 0; i < 3; i++) { t = clock * 5 + i * 2.1; c.fillStyle = B.held > 0 ? "#e8b93e" : "#d9697a"; c.strokeStyle = INK; c.lineWidth = 1.2; c.beginPath(); c.arc(x + Math.cos(t) * 20, y - 92 + Math.sin(t) * 5, 4.5, 0, 7); c.fill(); c.stroke(); } if (B.slow > 0) { c.fillStyle = "rgba(70,130,170,.35)"; c.beginPath(); c.ellipse(x, y, 30, 9, 0, 0, 7); c.fill(); }
       } else {
         var f = q.foe, b = foe[f.n] = foe[f.n] || {}, e = foeAt(f), h = foeH(f), m = e.x, v = e.y, w = 0, ux = 1, uy = 1; ["hurt", "sq", "act"].forEach(function (n) { b[n] = Math.max(0, (b[n] || 0) - dt); }); b.push = Math.max(0, (b.push || 0) - dt * 70);
         if (B.phase === "come") { t = B.t / .7; m += t * (W * .5); v -= Math.abs(Math.sin(t * 11 + f.slot)) * (f.boss ? 14 : 9); } else { t = Math.sin(clock * 2.6 + f.slot * 1.7); uy = 1 + t * .022; ux = 1 - t * .016; }
         m += b.push; if (b.sq > 0) { t = b.sq / .16; ux *= 1 + t * .13; uy *= 1 - t * .12; w = t * .07; } if (b.act > 0) { t = Math.sin((1 - b.act / .28) * 3.14); m -= t * (f.boss ? 40 : 26); w -= t * .16; }
-        shadow(m, e.y, f.boss ? 62 : 24); put(spr(f.id, h, f.boss ? 190 : 0, false, b.hurt > .04 ? HURT : ""), m, v, ux, uy, w); b.x = m;
+        if (f.grow) { ux *= 1 + Math.min(6, f.grow) * .07; uy *= 1 + Math.min(6, f.grow) * .07; } if (f.cast) { t = 1 - f.cast.t / 2.4; if (!calm) m += Math.sin(clock * 46) * 3; c.strokeStyle = "rgba(200,64,44," + (.45 + Math.sin(clock * 16) * .25) + ")"; c.lineWidth = 7; c.beginPath(); c.ellipse(m, v - h * .45, 104 - t * 14, 98 - t * 14, 0, 0, 7); c.stroke(); } shadow(m, e.y, f.boss ? 62 : 24); put(spr(f.id, h, f.boss ? 190 : 0, false, b.hurt > .04 ? HURT : ""), m, v, ux, uy, w); b.x = m; if (f.guard > 0) { c.strokeStyle = "rgba(232,185,62,.9)"; c.lineWidth = 6; c.beginPath(); c.ellipse(m, v - h * .45, 88, 92, 0, 0, 7); c.stroke(); }
         if (f.poison > 0) { c.fillStyle = "rgba(95,150,90,.75)"; for (i = 0; i < 3; i++) { t = (clock * .8 + i * .33) % 1; c.beginPath(); c.arc(m - 14 + i * 14, v - h * .5 - t * 30, 4 * (1 - t), 0, 7); c.fill(); } } if (f.stun > 0) for (i = 0; i < 3; i++) { t = clock * 5 + i * 2.1; c.fillStyle = "#e8b93e"; c.strokeStyle = INK; c.lineWidth = 1.2; c.beginPath(); c.arc(m + Math.cos(t) * 20, v - h - 4 + Math.sin(t) * 5, 4, 0, 7); c.fill(); c.stroke(); }
         if (!f.boss && B.phase === "fight") { t = Math.max(0, f.hp / f.max); c.fillStyle = INK; c.fillRect(m - 21, v - h - 13, 42, 7); c.fillStyle = "#d8c79c"; c.fillRect(m - 19.5, v - h - 11.5, 39, 4); c.fillStyle = "#b8372a"; c.fillRect(m - 19.5, v - h - 11.5, 39 * t, 4); }
       }
     });
+    if (S.pet) { var Q = D.PETS[S.pet]; petT = Math.max(0, petT - dt); t = petT > 0 ? Math.sin((1 - petT / .3) * 3.14) : 0; var px = cx() + (Q.fly ? -84 : -8) + t * 52, py = Q.fly ? 158 + Math.sin(clock * 2.4) * 6 + t * 30 : 277 - (go ? Math.abs(Math.sin(clock * 12)) * 6 : 0) - t * 12; if (!Q.fly) shadow(cx() - 8 + t * 52, 277, 17); put(spr(S.pet, Q.fly ? 42 : 40, 60), px, py, 1, 1 + Math.sin(clock * (Q.fly ? 9 : 3)) * .03, Q.fly ? Math.sin(clock * 2.4) * .05 : t * .15); }
+    gobHit = Math.max(0, gobHit - dt); o = gobAt(B); if (o) { shadow(o.x, o.y, 24); put(spr("goldgob", 84, 0, false, gobHit > .04 ? HURT : ""), o.x + (gobHit > 0 ? 6 : 0), o.y - Math.abs(Math.sin(clock * 13)) * 9, 1, 1, Math.sin(clock * 13) * .08); c.fillStyle = INK; c.fillRect(o.x - 24, o.y - 100, 48, 8); c.fillStyle = "#e8b93e"; c.fillRect(o.x - 22, o.y - 98, 44 * B.gob.hp / 10, 4); }
     for (i = fx.length - 1; i >= 0; i--) { o = fx[i]; if (o.wait > 0) { o.wait -= dt; continue; } o.life -= dt; if (o.life <= 0) { fx.splice(i, 1); continue; } if (o.k === "bit" || o.k === "coin") { o.x += o.vx * dt; o.y += o.vy * dt; o.vy += 620 * dt; if (o.g && o.y > o.g) { o.y = o.g; o.vy *= -.42; o.vx *= .6; } if (o.k === "coin" && o.life < .35 && !calm) { o.g = 0; o.x += (W * .4 - o.x) * dt * 11; o.y += (-20 - TOP - o.y) * dt * 11; o.vy = 0; } } else if (o.k === "bag" || o.k === "piece") { o.y += o.vy * dt; o.vy += 720 * dt; if (o.y > o.g) { o.y = o.g; o.vy *= -.4; } } drawFx(o, 1 - o.life / o.full); }
     drift(dt, go); tiled(l.front, 620, cam * 1.35, 242);
     for (i = nums.length - 1; i >= 0; i--) { o = nums[i]; o.life -= dt; if (o.life <= 0) { nums.splice(i, 1); continue; } t = 1 - o.life / o.full; o.x += o.vx * dt; word(o.t, o.x, o.y - (calm ? 8 : Math.sin(Math.min(1, t * 1.6) * 1.57) * 30), o.big ? 27 * (calm ? 1 : 1 + Math.max(0, .5 - t * 4)) : 19, o.c, Math.min(1, (1 - t) * 2.6)); }
-    if (call) { call.life -= dt; if (call.life <= 0) call = null; else { t = .95 - call.life; word(call.t, W * .5, 122 - TOP * .5, 42 * (calm ? 1 : 1 + Math.max(0, .5 - t * 5)), "#c23b2a", Math.min(1, call.life * 3.4)); } }
+    if (call) { call.life -= dt; if (call.life <= 0) call = null; else { t = .95 - call.life; word(call.t, W * .5, 122 - TOP * .5, 42 * (calm ? 1 : 1 + Math.max(0, .5 - t * 5)), call.c || "#c23b2a", Math.min(1, call.life * 3.4)); } }
     c.setTransform(1, 0, 0, 1, 0, 0); if (flash > 0) { c.fillStyle = "rgba(255,248,226," + Math.min(.75, flash * 2.4) + ")"; c.fillRect(0, 0, cv.width, cv.height); } if (fade > 0) { c.fillStyle = "rgba(243,234,210," + Math.min(1, fade * 1.6) + ")"; c.fillRect(0, 0, cv.width, cv.height); }
   }
   // 다 모은 병풍을 뒤에 편다. 한 폭씩 번갈아 꺾여 보이게 기울인다
   function folds(off) { var F = window.FOLD, w = 92, h = 196, i = Math.floor(off / w), x = i * w - off, f; for (; x < W; i++, x += w) { f = F.get(i % 12); c.save(); c.translate(x, 16); c.transform(1, i % 2 ? .07 : -.07, 0, 1, 0, i % 2 ? 0 : w * .07); if (f) c.drawImage(f, 0, 0, w + .5, h); else { c.fillStyle = "#e9ddbc"; c.fillRect(0, 0, w + .5, h); } c.fillStyle = i % 2 ? "rgba(214,201,170,.5)" : "rgba(246,238,214,.44)"; c.fillRect(0, 0, w + .5, h); c.restore(); } if (!f || !F.get(11)) F.work(); }
   // 처음 나오는 적 앞에서 멈칫하지 않게, 이번 고개에 나올 그림을 틈틈이 그려 둔다
-  function warm(S) { if (!land) return; var P = G.info(S.stage).P, l = [], i; P.foes.forEach(function (id) { l.push([id, TALL[id] || 76, 0]); }); l.push([P.boss, 158, 190]); Object.keys(S.party).forEach(function (k) { l.push([k, 96, 0]); }); for (i = 0; i < l.length; i++) { var q = l[i], t = ["", HURT, INK]; for (var j = 0; j < 3; j++) { if (!bmp[q[0] + q[1] + t[j]]) { spr(q[0], q[1], q[2], false, t[j]); return; } } } }
+  function warm(S) { if (!land) return; var P = G.info(S.stage).P, l = [], i; P.foes.forEach(function (id) { l.push([id, TALL[id] || 76, 0]); }); l.push([P.boss, 158, 190]); l.push(["goldgob", 84, 0]); Object.keys(S.party).forEach(function (k) { l.push([k, 96, 0]); }); for (i = 0; i < l.length; i++) { var q = l[i], t = ["", HURT, INK]; for (var j = 0; j < 3; j++) { if (!bmp[q[0] + q[1] + t[j]]) { spr(q[0], q[1], q[2], false, t[j]); return; } } } }
   window.SCENE = { peak: peak, cloud: cloud, init: init, fit: fit, react: react, draw: draw, warm: warm, land: setLand, calm: function (v) { calm = v; }, held: function () { return slow > 0; }, LANDS: LANDS };
 })();

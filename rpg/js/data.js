@@ -49,10 +49,34 @@
     { name: "매화와 달걀", k: "gold", v: 10 }, { name: "마당 쓰는 빗자루", k: "hp", v: 10 }, { name: "대숲 멧돼지", k: "atk", v: 10 }, { name: "도깨비 씨름꾼", k: "critd", v: 20 }, { name: "연못의 각시", k: "hp", v: 15 }, { name: "안개 속 어둑시니", k: "skill", v: 15 },
     { name: "단풍과 장승", k: "gold", v: 15 }, { name: "달 아래 구미호", k: "crit", v: 3 }, { name: "저승 가는 길", k: "boss", v: 15 }, { name: "물 위의 이무기", k: "skill", v: 20 }, { name: "눈밭의 불가사리", k: "hp", v: 20 }, { name: "까치와 호랑이", k: "atk", v: 25 }
   ], BONUS = { atk: "공격", hp: "체력", gold: "버는 엽전", crit: "치명타 확률", critd: "치명 피해", skill: "기술 피해", boss: "우두머리 피해" }, INK_COST = 10;
+  // 우두머리 기술. 예고가 끝나기 전에 두드려 막는다
+  var MOVES = { egg: "데굴데굴 구르기", broom: "싹싹 쓸어내기", boar: "들이받기", chief: "안다리 걸기", drowned: "발목 잡기", dark: "커지기", jangseung: "버티고 서기", gumiho: "홀리기", reaper: "명부 펼치기", imugi: "물 뿜기", iron: "쇠 먹기", tiger: "떡 하나 주면!" };
+  // 도감: 많이 물리칠수록 한 줄씩 열린다. 한 단계마다 공격 +2%
+  var BOOK = {
+    egg: ["얼굴이 없어서 거울을 안 본대요.", "삶은 척하면 무서워서 도망가요.", "사실은 눈이 있어요. 웃을 때만 보여요."], broom: ["오래 쓴 빗자루에 사람 손때가 묻으면 도깨비가 돼요.", "밤새 춤추고 아침이면 헛간에 돌아가 있어요.", "먼지가 많은 집을 가장 좋아해요."], boar: ["도토리 냄새는 산 하나 너머에서도 맡아요.", "앞만 보고 달려서 옆으로 비키면 돼요.", "새끼 때는 등에 줄무늬가 있어요."],
+    jangseung: ["마을 어귀에서 나쁜 것을 막는 게 일이에요.", "밤에는 옆 마을 장승과 이야기해요.", "웃는 얼굴로 깎아 달라고 했는데 이렇게 됐대요."], drowned: ["물 밖으로 나오면 추위를 많이 타요.", "머리 말리는 데 사흘이 걸려요.", "마른 수건을 건네면 조용히 사라져요."], wolf: ["달이 밝으면 목이 간지러워요.", "혼자 다니는 척하지만 늘 셋이에요.", "떡보다 고기를 좋아하지만 주면 먹어요."],
+    reaper: ["명부 글씨를 자기도 못 읽을 때가 있어요.", "갓이 비뚤어지면 하루 종일 신경 써요.", "쉬는 날에는 잔칫집에 몰래 가요."], iron: ["바늘을 먹다가 솥까지 먹게 됐어요.", "나쁜 꿈도 먹어 준대요.", "녹슨 쇠는 배탈이 나서 안 먹어요."], dark: ["올려다보면 커지고 내려다보면 작아져요.", "불을 켜면 자기도 깜짝 놀라요.", "가장 작을 때는 밤톨만 해요."],
+    imugi: ["천 년을 기다렸는데 하루를 잘못 셌어요.", "용이 되면 하고 싶은 일이 백 가지예요.", "비 오는 날에는 기분이 좋아요."], chief: ["메밀묵이라면 자다가도 일어나요.", "씨름은 왼쪽 다리를 걸면 이겨요.", "빌려 간 돈을 갚은 걸 잊고 날마다 갚아요."], gumiho: ["꼬리 아홉 개를 빗는 데 반나절이 걸려요.", "사람 말은 잘하는데 웃음소리는 못 고쳐요.", "사실 채소를 더 좋아해요."], tiger: ["곶감이 세상에서 가장 무서워요.", "담배 끊은 지 백 년이 넘었대요.", "까치하고는 오래된 친구예요."]
+  }, BOOK_AT = [10, 100, 1000, 5000], BOOK_BOSS = [1, 5, 20, 60];
+  // 길벗. w = 만날 확률, v = 한 단계마다 붙는 보너스(%)
+  var PETS = {
+    kkachi: { name: "까치", w: 22, k: "sack", v: 3, fly: true, text: "좋은 소식과 보따리를 물어 와요" }, toad: { name: "두꺼비", w: 22, k: "gold", v: 5, text: "엽전 위에 앉아서 불려요" }, turtle: { name: "거북", w: 20, k: "hp", v: 5, text: "느리지만 오래 버텨요" }, rabbit: { name: "달토끼", w: 14, k: "crit", v: .5, text: "절구질로 급소를 짚어 줘요" },
+    crane: { name: "학", w: 10, k: "skill", v: 6, fly: true, text: "기술이 멀리 뻗어요" }, haetae: { name: "해태", w: 6, k: "boss", v: 8, text: "우두머리를 보면 으르렁거려요" }, crow: { name: "삼족오", w: 4, k: "atk", v: 8, fly: true, text: "해에 사는 세 발 까마귀예요" }, dragon: { name: "청룡", w: 2, k: "critd", v: 15, fly: true, text: "아기지만 용은 용이에요" }
+  }, PET_MAX = 10, WISH = 15;
+  // 상장: 무엇을(k) 얼마나(n) → 떡
+  var PRIZES = [
+    ["kill", 100, "첫걸음", "적 100마리"], ["kill", 5000, "소문난 일행", "적 5,000마리"], ["kill", 100000, "고개가 조용해졌다", "적 10만 마리"], ["tap", 500, "손끝이 매워", "500번 두드리기"], ["tap", 5000, "장구 치는 손", "5,000번 두드리기"], ["guard", 5, "어림없지", "우두머리 기술 5번 막기"], ["guard", 50, "다 보인다", "우두머리 기술 50번 막기"],
+    ["open", 100, "보따리장수", "보따리 100개 풀기"], ["open", 3000, "보따리 산", "보따리 3,000개 풀기"], ["gob", 3, "거기 서!", "금도깨비 3번 잡기"], ["gob", 30, "금도깨비의 원수", "금도깨비 30번 잡기"], ["fold", 1, "첫 그림", "병풍 한 폭 완성"], ["fold", 12, "열두 폭 병풍", "병풍 모두 완성"], ["pet", 3, "시끌벅적", "길벗 셋 만나기"], ["pet", 8, "모두 모였네", "길벗 여덟 모두 만나기"],
+    ["lap", 1, "한 바퀴", "윷판 한 바퀴 돌기"], ["lap", 20, "윷놀이 임금", "윷판 20바퀴 돌기"], ["book", 13, "귀신 박사", "도감 13단계 열기"], ["book", 40, "귀신 대왕", "도감 40단계 열기"], ["top", 61, "반을 넘었다", "단풍고개에 닿기"], ["top", 121, "잔치 도착", "열두 고개 넘기"], ["born", 1, "다시 한번", "새 출발 한 번"], ["born", 5, "떡 배달의 달인", "새 출발 다섯 번"]
+  ];
+  // 윷판 스무 칸. 0번이 출발
+  var YUT = ["start", "gold", "sack", "gold", "ink", "rice", "gold", "sack", "gold", "sack", "piece", "gold", "sack", "ink", "gold", "rice", "sack", "gold", "ink", "gold"], YUT_MAX = 10, YUT_SEC = 480;
+  // 언제 열리는지(가장 멀리 간 판)
+  var OPEN_AT = { book: 6, prize: 6, pet: 21, yut: 31, train: 41, born: 61 };
   // 처음 할 일. 끝나면 QLOOP가 단계를 올리며 되풀이된다
   var QUESTS = [
     ["open", 3], ["tap", 20], ["train", 3], ["stage", 5], ["skill", 3], ["open", 10], ["stage", 11], ["ally", 1], ["train", 12], ["spirit", 1], ["stage", 16], ["open", 25], ["sack", 2], ["stage", 21], ["ally", 4], ["skill", 20], ["train", 25], ["stage", 28], ["kill", 300], ["stage", 31]
   ];
   var QTEXT = { open: "보따리 N번 풀기", tap: "화면을 N번 두드려 때리기", train: "수련 N번 하기", stage: "S까지 가기", skill: "기술 N번 쓰기", ally: "동료를 N번 키우기", spirit: "두드려서 신명 N번 내기", sack: "보따리 등급 N단계 만들기", kill: "적 N마리 물리치기" };
-  window.DATA = { CLASSES: CLASSES, MEET: MEET, ORDER: ORDER, FOES: FOES, PASSES: PASSES, JOIN: JOIN, SLOTS: SLOTS, GRADES: GRADES, SUBS: SUBS, FOLDS: FOLDS, BONUS: BONUS, INK_COST: INK_COST, TRAIN: TRAIN, QUESTS: QUESTS, QTEXT: QTEXT, STEPS: 10, BOSS_TIME: 30 };
+  window.DATA = { CLASSES: CLASSES, MEET: MEET, ORDER: ORDER, FOES: FOES, PASSES: PASSES, JOIN: JOIN, SLOTS: SLOTS, GRADES: GRADES, SUBS: SUBS, MOVES: MOVES, BOOK: BOOK, BOOK_AT: BOOK_AT, BOOK_BOSS: BOOK_BOSS, PETS: PETS, PET_MAX: PET_MAX, WISH: WISH, PRIZES: PRIZES, YUT: YUT, YUT_MAX: YUT_MAX, YUT_SEC: YUT_SEC, OPEN_AT: OPEN_AT, FOLDS: FOLDS, BONUS: BONUS, INK_COST: INK_COST, TRAIN: TRAIN, QUESTS: QUESTS, QTEXT: QTEXT, STEPS: 10, BOSS_TIME: 30 };
 })();

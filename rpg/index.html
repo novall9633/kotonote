@@ -13,7 +13,7 @@
   <meta name="theme-color" content="#f3ead2">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%23efe5ca'/><circle cx='11' cy='5' r='3' fill='%23c23b2a'/><path d='M0 16L6 5l6 11z' fill='%234f8a6e'/></svg>">
   <link rel="preload" href="fonts/YeonSung.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/style.css?v=7">
+  <link rel="stylesheet" href="css/style.css?v=8">
 </head>
 <body>
   <div id="app" hidden>
@@ -27,6 +27,7 @@
       <canvas id="view" tabindex="0" role="button" aria-label="싸움 장면. 두드리면 앞의 적을 때려요"></canvas>
       <div id="where"><p><b id="pass"></b><span id="step"></span></p><ol id="waves" aria-hidden="true"><li></li><li></li><li></li></ol></div>
       <div id="boss" hidden><p><b></b><span></span></p><div class="bar"><i></i></div><div class="bar thin"><i></i></div></div>
+      <div id="warn" hidden><p><b></b> <span>두드려서 막아요!</span></p><div class="bar"><i></i></div><div class="bar thin"><u></u></div></div>
       <button type="button" id="again" hidden>다시 도전</button>
       <p id="combo" hidden></p>
       <p id="toast" role="status"></p>
@@ -42,6 +43,6 @@
   </div>
   <section id="panel" class="panel" role="dialog" aria-modal="true" hidden></section>
   <noscript><p>게임을 하려면 브라우저에서 자바스크립트를 켜 주세요.</p></noscript>
-  <script src="js/data.js?v=7"></script><script src="js/game.js?v=7"></script><script src="js/art.js?v=7"></script><script src="js/scene.js?v=7"></script><script src="js/fold.js?v=7"></script><script src="js/sound.js?v=7"></script><script src="js/main.js?v=7"></script>
+  <script src="js/data.js?v=8"></script><script src="js/game.js?v=8"></script><script src="js/art.js?v=8"></script><script src="js/scene.js?v=8"></script><script src="js/fold.js?v=8"></script><script src="js/sound.js?v=8"></script><script src="js/main.js?v=8"></script>
 </body>
 </html>
