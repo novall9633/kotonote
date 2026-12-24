@@ -67,16 +67,35 @@
   var PRIZES = [
     ["kill", 100, "첫걸음", "적 100마리"], ["kill", 5000, "소문난 일행", "적 5,000마리"], ["kill", 100000, "고개가 조용해졌다", "적 10만 마리"], ["tap", 500, "손끝이 매워", "500번 두드리기"], ["tap", 5000, "장구 치는 손", "5,000번 두드리기"], ["guard", 5, "어림없지", "우두머리 기술 5번 막기"], ["guard", 50, "다 보인다", "우두머리 기술 50번 막기"],
     ["open", 100, "보따리장수", "보따리 100개 풀기"], ["open", 3000, "보따리 산", "보따리 3,000개 풀기"], ["gob", 3, "거기 서!", "금도깨비 3번 잡기"], ["gob", 30, "금도깨비의 원수", "금도깨비 30번 잡기"], ["fold", 1, "첫 그림", "병풍 한 폭 완성"], ["fold", 12, "열두 폭 병풍", "병풍 모두 완성"], ["pet", 3, "시끌벅적", "길벗 셋 만나기"], ["pet", 8, "모두 모였네", "길벗 여덟 모두 만나기"],
-    ["lap", 1, "한 바퀴", "윷판 한 바퀴 돌기"], ["lap", 20, "윷놀이 임금", "윷판 20바퀴 돌기"], ["book", 13, "귀신 박사", "도감 13단계 열기"], ["book", 40, "귀신 대왕", "도감 40단계 열기"], ["top", 61, "반을 넘었다", "단풍고개에 닿기"], ["top", 121, "잔치 도착", "열두 고개 넘기"], ["born", 1, "다시 한번", "새 출발 한 번"], ["born", 5, "떡 배달의 달인", "새 출발 다섯 번"]
+    ["lap", 1, "한 바퀴", "윷판 한 바퀴 돌기"], ["lap", 20, "윷놀이 임금", "윷판 20바퀴 돌기"], ["book", 13, "귀신 박사", "도감 13단계 열기"], ["book", 40, "귀신 대왕", "도감 40단계 열기"], ["top", 61, "반을 넘었다", "단풍고개에 닿기"], ["top", 121, "잔치 도착", "열두 고개 넘기"], ["born", 1, "다시 한번", "새 출발 한 번"], ["born", 5, "떡 배달의 달인", "새 출발 다섯 번"],
+    ["wr", 5, "으라차차", "씨름 5번 이기기"], ["wr", 50, "천하장사", "씨름 50번 이기기"], ["deep", 15, "굴 탐험", "도깨비 굴 15층"], ["deep", 40, "굴 주인", "도깨비 굴 40층"], ["forge", 20, "망치 소리", "대장간에서 20번 벼리기"], ["forge", 100, "이름난 대장장이", "대장간에서 100번 벼리기"], ["meal", 10, "단골손님", "주막에서 열 그릇"]
   ];
   // 윷판 스무 칸. 0번이 출발
   var YUT = ["start", "gold", "sack", "gold", "ink", "rice", "gold", "sack", "gold", "sack", "piece", "gold", "sack", "ink", "gold", "rice", "sack", "gold", "ink", "gold"], YUT_MAX = 10, YUT_SEC = 480;
   // 언제 열리는지(가장 멀리 간 판)
-  var OPEN_AT = { book: 6, prize: 6, pet: 21, yut: 31, train: 41, born: 61 };
+  var OPEN_AT = { book: 6, prize: 6, pet: 21, yut: 31, train: 41, born: 61, wr: 11, inn: 16, forge: 26, talent: 36, cave: 51 };
+  // 비법: 단계 5 · 10 · 15에서 둘 중 하나. 열쇠는 전부 %이고 cd만 초
+  // atk 이 동료의 공격, spd 빠르기, sk 기술 피해, cd 기술 대기, dbl 두 번 때리기, splash 옆 적에게 번짐, crit 치명타, boss 우두머리, team 모두의 공격, hp 모두의 체력
+  var TALENT_AT = [5, 10, 15], TALENTS = {
+    musa: [[["연속 베기", "30% 확률로 두 번 베요", { dbl: 30 }], ["넓게 베기", "옆의 적에게도 40%가 번져요", { splash: 40 }]], [["큰 칼", "내려찍기가 60% 더 세져요", { sk: 60 }], ["빠른 손", "내려찍기를 3초 빨리 다시 써요", { cd: 3 }]], [["앞장서기", "모두의 체력이 25% 늘어요", { hp: 25 }], ["큰 놈만 팬다", "우두머리에게 40% 더 아파요", { boss: 40 }]]],
+    gungsu: [[["빠른 시위", "25% 더 빨리 쏴요", { spd: 25 }], ["매의 눈", "치명타가 15% 더 자주 나요", { crit: 15 }]], [["소나기", "화살비가 50% 더 세져요", { sk: 50 }], ["화살통 둘", "화살비를 4초 빨리 다시 써요", { cd: 4 }]], [["두 대씩", "40% 확률로 두 대를 쏴요", { dbl: 40 }], ["꿰뚫기", "뒤의 적에게도 50%가 번져요", { splash: 50 }]]],
+    dosa: [[["센 불", "공격이 35% 더 세져요", { atk: 35 }], ["빠른 붓", "부적을 25% 더 빨리 던져요", { spd: 25 }]], [["큰 벼락", "벼락이 60% 더 세져요", { sk: 60 }], ["먹구름", "벼락을 5초 빨리 다시 써요", { cd: 5 }]], [["기운 나누기", "모두의 공격이 15% 세져요", { team: 15 }], ["귀신 쫓기", "우두머리에게 45% 더 아파요", { boss: 45 }]]],
+    uiwon: [[["보약", "모두의 체력이 20% 늘어요", { hp: 20 }], ["침놓기", "공격이 40% 더 세져요", { atk: 40 }]], [["진한 약", "약 달이기가 60% 더 잘 들어요", { sk: 60 }], ["약탕기 둘", "약 달이기를 5초 빨리 다시 써요", { cd: 5 }]], [["기운 돋우기", "모두의 공격이 15% 세져요", { team: 15 }], ["튼튼한 몸", "모두의 체력이 35% 늘어요", { hp: 35 }]]],
+    gwangdae: [[["장단 맞추기", "모두의 공격이 10% 세져요", { team: 10 }], ["접시돌리기", "30% 확률로 두 번 때려요", { dbl: 30 }]], [["긴 춤", "탈춤이 50% 오래가요", { sk: 50 }], ["신난 발", "탈춤을 6초 빨리 다시 춰요", { cd: 6 }]], [["한바탕", "모두의 공격이 20% 세져요", { team: 20 }], ["줄타기", "공격이 80% 더 세져요", { atk: 80 }]]]
+  };
+  // 주막: 한 그릇에 십 분, 한 시간까지 쌓인다
+  var FOODS = { gukbap: { name: "국밥", text: "공격 +50%", cost: 5 }, pajeon: { name: "파전", text: "엽전 두 배", cost: 5 }, sikhye: { name: "식혜", text: "기술 대기 30% 빨리", cost: 4 }, yakgwa: { name: "약과", text: "보따리가 두 배로 나와요", cost: 6 } }, FOOD_SEC = 600, FOOD_MAX = 3600;
+  // 시간이 지나면 하나씩 생기는 도전권
+  var TIX = { cave: { max: 3, sec: 1800 }, wr: { max: 3, sec: 1200 } }, CAVE_SEC = 60, SELL_IRON = [0, 0, 0, 1, 3], FORGE = 5, FORGE_MAX = 100;
+  // 두 바퀴째 이야기
+  var AGAIN = [
+    ["egg", "또 왔구나! 지난번 떡, 이마로 먹었는데 맛있더라."], ["broom", "길은 깨끗하지? 약속 지켰다. 그래도 한 판은 해야지."], ["boar", "도토리 찾았어! 그런데 이번엔 떡이 더 맛있어 보여."], ["chief", "그날부터 왼쪽 다리만 단련했다. 오른쪽은 묻지 마라."], ["drowned", "마른 땅에 오두막을 지었어. 지붕이 자꾸 새서 다시 물이야."], ["dark", "오늘은 내려다보지 마… 요즘 자존감이 낮단 말이야."],
+    ["jangseung", "옆 마을 장승이 네 이야기를 하더라. 떡 이야기도."], ["gumiho", "이번엔 꼬리를 완벽하게 숨겼어요. …몇 개 보여요?"], ["reaper", "이번에도 네 이름은 없다. 떡 받으러 온 거다. 일은 일이고."], ["imugi", "용이 되고 보니 비 내리는 일이 산더미야. 한 판만 쉬자."], ["iron", "네 칼이 좋아졌네. 냄새부터 달라. 한 입만."], ["tiger", "잔칫집에서 네 자리도 맡아 뒀는데! 일단 손님맞이로 한 판."]
+  ];
   // 처음 할 일. 끝나면 QLOOP가 단계를 올리며 되풀이된다
   var QUESTS = [
     ["open", 3], ["tap", 20], ["train", 3], ["stage", 5], ["skill", 3], ["open", 10], ["stage", 11], ["ally", 1], ["train", 12], ["spirit", 1], ["stage", 16], ["open", 25], ["sack", 2], ["stage", 21], ["ally", 4], ["skill", 20], ["train", 25], ["stage", 28], ["kill", 300], ["stage", 31]
   ];
   var QTEXT = { open: "보따리 N번 풀기", tap: "화면을 N번 두드려 때리기", train: "수련 N번 하기", stage: "S까지 가기", skill: "기술 N번 쓰기", ally: "동료를 N번 키우기", spirit: "두드려서 신명 N번 내기", sack: "보따리 등급 N단계 만들기", kill: "적 N마리 물리치기" };
-  window.DATA = { CLASSES: CLASSES, MEET: MEET, ORDER: ORDER, FOES: FOES, PASSES: PASSES, JOIN: JOIN, SLOTS: SLOTS, GRADES: GRADES, SUBS: SUBS, MOVES: MOVES, BOOK: BOOK, BOOK_AT: BOOK_AT, BOOK_BOSS: BOOK_BOSS, PETS: PETS, PET_MAX: PET_MAX, WISH: WISH, PRIZES: PRIZES, YUT: YUT, YUT_MAX: YUT_MAX, YUT_SEC: YUT_SEC, OPEN_AT: OPEN_AT, FOLDS: FOLDS, BONUS: BONUS, INK_COST: INK_COST, TRAIN: TRAIN, QUESTS: QUESTS, QTEXT: QTEXT, STEPS: 10, BOSS_TIME: 30 };
+  window.DATA = { CLASSES: CLASSES, MEET: MEET, ORDER: ORDER, FOES: FOES, PASSES: PASSES, JOIN: JOIN, SLOTS: SLOTS, GRADES: GRADES, SUBS: SUBS, TALENTS: TALENTS, TALENT_AT: TALENT_AT, FOODS: FOODS, FOOD_SEC: FOOD_SEC, FOOD_MAX: FOOD_MAX, TIX: TIX, CAVE_SEC: CAVE_SEC, SELL_IRON: SELL_IRON, FORGE: FORGE, FORGE_MAX: FORGE_MAX, AGAIN: AGAIN, MOVES: MOVES, BOOK: BOOK, BOOK_AT: BOOK_AT, BOOK_BOSS: BOOK_BOSS, PETS: PETS, PET_MAX: PET_MAX, WISH: WISH, PRIZES: PRIZES, YUT: YUT, YUT_MAX: YUT_MAX, YUT_SEC: YUT_SEC, OPEN_AT: OPEN_AT, FOLDS: FOLDS, BONUS: BONUS, INK_COST: INK_COST, TRAIN: TRAIN, QUESTS: QUESTS, QTEXT: QTEXT, STEPS: 10, BOSS_TIME: 30 };
 })();
