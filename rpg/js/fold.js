@@ -45,9 +45,15 @@
     return o;
   }
   function has(b, i) { return (b >> i & 1) === 1; }
+  // 덧칠: 같은 그림을 곱하기로 겹쳐 색이 깊어지고, 금가루가 늘고, 테두리에 금이 오른다
+  function gild(x, f, w, h, n, coat) {
+    var k = w / W, i, a, b, r; x.save(); x.globalCompositeOperation = "multiply"; x.globalAlpha = .035 * coat; x.drawImage(f, 0, 0, w, h); x.globalCompositeOperation = "source-over"; x.globalAlpha = 1;
+    for (i = 0; i < coat * 9; i++) { a = 14 + ((i + n * 7) * 61.8) % (W - 28); b = 14 + ((i + n * 3) * 137.5) % (H - 28); r = 1 + i * 7 % 5 * .42; x.fillStyle = i % 3 ? "rgba(242,196,70,.92)" : "rgba(255,236,160,.95)"; x.save(); x.translate(a * k, b * k); x.rotate(i * 1.7); x.fillRect(-r * k, -r * .7 * k, r * 2 * k, r * 1.4 * k); x.restore(); }
+    x.strokeStyle = "#e8b93e"; x.lineWidth = (1.6 + coat * .55) * k; x.strokeRect(5 * k, 5 * k, w - 10 * k, h - 10 * k); if (coat >= 10) { x.strokeStyle = "#fff0b8"; x.lineWidth = 1.4 * k; x.strokeRect(5 * k, 5 * k, w - 10 * k, h - 10 * k); } x.restore();
+  }
   // 찾은 조각은 진하게, 아직인 곳은 밑그림만 흐리게
-  function draw(c, n, bits) {
-    var f = full[n], x = c.getContext("2d"), w = c.width, h = c.height, i; x.clearRect(0, 0, w, h); x.fillStyle = "#e9ddbc"; x.fillRect(0, 0, w, h); if (!f) return false; if (bits === 63) { x.drawImage(f, 0, 0, w, h); return true; }
+  function draw(c, n, bits, coat) {
+    var f = full[n], x = c.getContext("2d"), w = c.width, h = c.height, i; x.clearRect(0, 0, w, h); x.fillStyle = "#e9ddbc"; x.fillRect(0, 0, w, h); if (!f) return false; if (bits === 63) { x.drawImage(f, 0, 0, w, h); if (coat) gild(x, f, w, h, n, coat); return true; }
     x.globalAlpha = .13; x.drawImage(f, 0, 0, w, h); x.globalAlpha = 1; for (i = 0; i < 6; i++) if (has(bits, i)) { var a = i % 2 * f.width / 2, b = Math.floor(i / 2) * f.height / 3; x.drawImage(f, a, b, f.width / 2, f.height / 3, a / f.width * w, b / f.height * h, w / 2, h / 3); }
     x.strokeStyle = "rgba(94,81,68,.55)"; x.lineWidth = Math.max(1, w / 150); x.setLineDash([w / 25, w / 30]); x.beginPath(); x.moveTo(w / 2, 0); x.lineTo(w / 2, h); x.moveTo(0, h / 3); x.lineTo(w, h / 3); x.moveTo(0, h * 2 / 3); x.lineTo(w, h * 2 / 3); x.stroke(); x.setLineDash([]); return true;
   }

@@ -48,7 +48,7 @@
   var FOLDS = [
     { name: "매화와 달걀", k: "gold", v: 10 }, { name: "마당 쓰는 빗자루", k: "hp", v: 10 }, { name: "대숲 멧돼지", k: "atk", v: 10 }, { name: "도깨비 씨름꾼", k: "critd", v: 20 }, { name: "연못의 각시", k: "hp", v: 15 }, { name: "안개 속 어둑시니", k: "skill", v: 15 },
     { name: "단풍과 장승", k: "gold", v: 15 }, { name: "달 아래 구미호", k: "crit", v: 3 }, { name: "저승 가는 길", k: "boss", v: 15 }, { name: "물 위의 이무기", k: "skill", v: 20 }, { name: "눈밭의 불가사리", k: "hp", v: 20 }, { name: "까치와 호랑이", k: "atk", v: 25 }
-  ], BONUS = { atk: "공격", hp: "체력", gold: "버는 엽전", crit: "치명타 확률", critd: "치명 피해", skill: "기술 피해", boss: "우두머리 피해" }, INK_COST = 10;
+  ], BONUS = { atk: "공격", hp: "체력", gold: "버는 엽전", crit: "치명타 확률", critd: "치명 피해", skill: "기술 피해", boss: "우두머리 피해" }, INK_COST = 10, COAT_MAX = 10, COAT_COST = 5, COAT = .5;
   // 우두머리 기술. 예고가 끝나기 전에 두드려 막는다
   var MOVES = { egg: "데굴데굴 구르기", broom: "싹싹 쓸어내기", boar: "들이받기", chief: "안다리 걸기", drowned: "발목 잡기", dark: "커지기", jangseung: "버티고 서기", gumiho: "홀리기", reaper: "명부 펼치기", imugi: "물 뿜기", iron: "쇠 먹기", tiger: "떡 하나 주면!" };
   // 도감: 많이 물리칠수록 한 줄씩 열린다. 한 단계마다 공격 +2%
@@ -69,7 +69,8 @@
     ["open", 100, "보따리장수", "보따리 100개 풀기"], ["open", 3000, "보따리 산", "보따리 3,000개 풀기"], ["gob", 3, "거기 서!", "금도깨비 3번 잡기"], ["gob", 30, "금도깨비의 원수", "금도깨비 30번 잡기"], ["fold", 1, "첫 그림", "병풍 한 폭 완성"], ["fold", 12, "열두 폭 병풍", "병풍 모두 완성"], ["pet", 3, "시끌벅적", "길벗 셋 만나기"], ["pet", 8, "모두 모였네", "길벗 여덟 모두 만나기"],
     ["lap", 1, "한 바퀴", "윷판 한 바퀴 돌기"], ["lap", 20, "윷놀이 임금", "윷판 20바퀴 돌기"], ["book", 13, "귀신 박사", "도감 13단계 열기"], ["book", 40, "귀신 대왕", "도감 40단계 열기"], ["top", 61, "반을 넘었다", "단풍고개에 닿기"], ["top", 121, "잔치 도착", "열두 고개 넘기"], ["born", 1, "다시 한번", "새 출발 한 번"], ["born", 5, "떡 배달의 달인", "새 출발 다섯 번"],
     ["wr", 5, "으라차차", "씨름 5번 이기기"], ["wr", 50, "천하장사", "씨름 50번 이기기"], ["deep", 15, "굴 탐험", "도깨비 굴 15층"], ["deep", 40, "굴 주인", "도깨비 굴 40층"], ["forge", 20, "망치 소리", "대장간에서 20번 벼리기"], ["forge", 100, "이름난 대장장이", "대장간에서 100번 벼리기"], ["meal", 10, "단골손님", "주막에서 열 그릇"],
-    ["pairs", 10, "손발이 척척", "합동 기술 열 가지 모두 찾기"], ["pair", 100, "눈빛만 봐도", "합동 기술 100번"], ["masks", 8, "탈 많은 집", "탈 여덟 개 모으기"], ["crop", 30, "흙 묻은 손", "텃밭에서 30번 거두기"], ["stamp", 7, "부지런한 일주일", "심부름 도장 7개"], ["stamp", 30, "동네 일꾼", "심부름 도장 30개"]
+    ["pairs", 10, "손발이 척척", "합동 기술 열 가지 모두 찾기"], ["pair", 100, "눈빛만 봐도", "합동 기술 100번"], ["masks", 8, "탈 많은 집", "탈 여덟 개 모으기"], ["crop", 30, "흙 묻은 손", "텃밭에서 30번 거두기"], ["stamp", 7, "부지런한 일주일", "심부름 도장 7개"], ["stamp", 30, "동네 일꾼", "심부름 도장 30개"],
+    ["coat", 12, "한 겹 더", "병풍에 덧칠 12겹"], ["coat", 60, "먹 냄새 나는 손", "병풍에 덧칠 60겹"], ["coat", 120, "금빛 병풍", "열두 폭 모두 끝까지 덧칠"]
   ];
   // 윷판 스무 칸. 0번이 출발
   var YUT = ["start", "gold", "sack", "gold", "ink", "rice", "gold", "sack", "gold", "sack", "piece", "gold", "sack", "ink", "gold", "rice", "sack", "gold", "ink", "gold"], YUT_MAX = 10, YUT_SEC = 480;
@@ -125,5 +126,5 @@
     ["open", 3], ["tap", 20], ["train", 3], ["stage", 5], ["skill", 3], ["open", 10], ["stage", 11], ["ally", 1], ["train", 12], ["spirit", 1], ["stage", 16], ["open", 25], ["sack", 2], ["stage", 21], ["ally", 4], ["skill", 20], ["train", 25], ["stage", 28], ["kill", 300], ["stage", 31]
   ];
   var QTEXT = { open: "보따리 N번 풀기", tap: "화면을 N번 두드려 때리기", train: "수련 N번 하기", stage: "S까지 가기", skill: "기술 N번 쓰기", ally: "동료를 N번 키우기", spirit: "두드려서 신명 N번 내기", sack: "보따리 등급 N단계 만들기", kill: "적 N마리 물리치기" };
-  window.DATA = { CLASSES: CLASSES, MEET: MEET, ORDER: ORDER, FOES: FOES, PASSES: PASSES, JOIN: JOIN, SLOTS: SLOTS, GRADES: GRADES, SUBS: SUBS, TALENTS: TALENTS, TALENT_AT: TALENT_AT, FOODS: FOODS, FOOD_SEC: FOOD_SEC, FOOD_MAX: FOOD_MAX, TIX: TIX, PAIRS: PAIRS, PAIR_SEC: PAIR_SEC, MASKS: MASKS, MASK_MAX: MASK_MAX, CROPS: CROPS, GOODS: GOODS, SHOP: SHOP, SHOP_SEC: SHOP_SEC, ERRANDS: ERRANDS, SKY: SKY, SKY_SEC: SKY_SEC, CHAT: CHAT, CAVE_SEC: CAVE_SEC, SELL_IRON: SELL_IRON, FORGE: FORGE, FORGE_MAX: FORGE_MAX, AGAIN: AGAIN, MOVES: MOVES, BOOK: BOOK, BOOK_AT: BOOK_AT, BOOK_BOSS: BOOK_BOSS, PETS: PETS, PET_MAX: PET_MAX, WISH: WISH, PRIZES: PRIZES, YUT: YUT, YUT_MAX: YUT_MAX, YUT_SEC: YUT_SEC, OPEN_AT: OPEN_AT, FOLDS: FOLDS, BONUS: BONUS, INK_COST: INK_COST, TRAIN: TRAIN, QUESTS: QUESTS, QTEXT: QTEXT, STEPS: 10, BOSS_TIME: 30 };
+  window.DATA = { CLASSES: CLASSES, MEET: MEET, ORDER: ORDER, FOES: FOES, PASSES: PASSES, JOIN: JOIN, SLOTS: SLOTS, GRADES: GRADES, SUBS: SUBS, TALENTS: TALENTS, TALENT_AT: TALENT_AT, FOODS: FOODS, FOOD_SEC: FOOD_SEC, FOOD_MAX: FOOD_MAX, TIX: TIX, PAIRS: PAIRS, PAIR_SEC: PAIR_SEC, MASKS: MASKS, MASK_MAX: MASK_MAX, CROPS: CROPS, GOODS: GOODS, SHOP: SHOP, SHOP_SEC: SHOP_SEC, ERRANDS: ERRANDS, SKY: SKY, SKY_SEC: SKY_SEC, CHAT: CHAT, CAVE_SEC: CAVE_SEC, SELL_IRON: SELL_IRON, FORGE: FORGE, FORGE_MAX: FORGE_MAX, AGAIN: AGAIN, MOVES: MOVES, BOOK: BOOK, BOOK_AT: BOOK_AT, BOOK_BOSS: BOOK_BOSS, PETS: PETS, PET_MAX: PET_MAX, WISH: WISH, PRIZES: PRIZES, YUT: YUT, YUT_MAX: YUT_MAX, YUT_SEC: YUT_SEC, OPEN_AT: OPEN_AT, FOLDS: FOLDS, BONUS: BONUS, INK_COST: INK_COST, COAT_MAX: COAT_MAX, COAT_COST: COAT_COST, COAT: COAT, TRAIN: TRAIN, QUESTS: QUESTS, QTEXT: QTEXT, STEPS: 10, BOSS_TIME: 30 };
 })();
