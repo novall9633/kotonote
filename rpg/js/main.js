@@ -24,7 +24,7 @@
 
   /* ---------- 저장 ---------- */
   function save() { if (!S || wiped) return; S.seen = Date.now(); S.pend = item; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } }
-  function read() { try { return G.load(JSON.parse(localStorage.getItem(KEY))); } catch (e) { return null; } }
+  function read() { try { var t = localStorage.getItem(KEY), r = JSON.parse(t); if (r && r.v !== 2) try { localStorage.setItem(KEY + "-old", t); } catch (e) { } return G.load(r); } catch (e) { return null; } }
 
   /* ---------- 싸움이 알려 주는 일 ---------- */
   function toast(t, sub, ms) { var e = $("#toast"); e.textContent = ""; var b = document.createElement("b"); b.textContent = t; e.appendChild(b); if (sub) { var s = document.createElement("span"); s.textContent = sub; e.appendChild(s); } e.classList.add("on"); clearTimeout(toast.id); toast.id = setTimeout(function () { e.classList.remove("on"); }, ms || 1700); }

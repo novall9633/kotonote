@@ -41,8 +41,8 @@
   var GRADES = [{ name: "흔한", mul: 1 }, { name: "좋은", mul: 1.3 }, { name: "귀한", mul: 1.75 }, { name: "신비한", mul: 2.4 }, { name: "전설의", mul: 3.4 }];
   var SUBS = { crit: { name: "치명타", max: 6 }, critd: { name: "치명 피해", max: 30 }, gold: { name: "엽전", max: 18 }, skill: { name: "기술 피해", max: 24 }, boss: { name: "우두머리 피해", max: 24 } };
   var TRAIN = {
-    atk: { name: "힘 기르기", icon: "power", unit: 5, text: "공격", cost: 12, grow: 1.092 }, hp: { name: "몸 다지기", icon: "tonic", unit: 5, text: "체력", cost: 10, grow: 1.088 },
-    crit: { name: "눈썰미", icon: "wide", unit: .5, text: "치명타 확률", cost: 60, grow: 1.17, max: 60 }, critd: { name: "기합", icon: "drum", unit: 4, text: "치명 피해", cost: 80, grow: 1.13 }, gold: { name: "장사 수완", icon: "pouch", unit: 5, text: "버는 엽전", cost: 50, grow: 1.14 }
+    atk: { name: "힘 기르기", icon: "power", unit: 5, text: "공격", cost: 12, grow: 1.038 }, hp: { name: "몸 다지기", icon: "tonic", unit: 5, text: "체력", cost: 10, grow: 1.0365 },
+    crit: { name: "눈썰미", icon: "wide", unit: .5, text: "치명타 확률", cost: 60, grow: 1.07, max: 60 }, critd: { name: "기합", icon: "drum", unit: 4, text: "치명 피해", cost: 80, grow: 1.053 }, gold: { name: "장사 수완", icon: "pouch", unit: 2, text: "버는 엽전", cost: 50, grow: 1.058 }
   };
   // 병풍 한 폭을 다 채우면 늘 붙는 보너스(%)
   var FOLDS = [
