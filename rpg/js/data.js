@@ -69,12 +69,12 @@
     ["open", 100, "보따리장수", "보따리 100개 풀기"], ["open", 3000, "보따리 산", "보따리 3,000개 풀기"], ["gob", 3, "거기 서!", "금도깨비 3번 잡기"], ["gob", 30, "금도깨비의 원수", "금도깨비 30번 잡기"], ["fold", 1, "첫 그림", "병풍 한 폭 완성"], ["fold", 12, "열두 폭 병풍", "병풍 모두 완성"], ["pet", 3, "시끌벅적", "길벗 셋 만나기"], ["pet", 8, "모두 모였네", "길벗 여덟 모두 만나기"],
     ["lap", 1, "한 바퀴", "윷판 한 바퀴 돌기"], ["lap", 20, "윷놀이 임금", "윷판 20바퀴 돌기"], ["book", 13, "귀신 박사", "도감 13단계 열기"], ["book", 40, "귀신 대왕", "도감 40단계 열기"], ["top", 61, "반을 넘었다", "단풍고개에 닿기"], ["top", 121, "잔치 도착", "열두 고개 넘기"], ["born", 1, "다시 한번", "새 출발 한 번"], ["born", 5, "떡 배달의 달인", "새 출발 다섯 번"],
     ["wr", 5, "으라차차", "씨름 5번 이기기"], ["wr", 50, "천하장사", "씨름 50번 이기기"], ["deep", 15, "굴 탐험", "도깨비 굴 15층"], ["deep", 40, "굴 주인", "도깨비 굴 40층"], ["forge", 20, "망치 소리", "대장간에서 20번 벼리기"], ["forge", 100, "이름난 대장장이", "대장간에서 100번 벼리기"], ["meal", 10, "단골손님", "주막에서 열 그릇"],
-    ["pairs", 10, "손발이 척척", "합동 기술 열 가지 모두 찾기"], ["pair", 100, "눈빛만 봐도", "합동 기술 100번"], ["masks", 8, "탈 많은 집", "탈 여덟 개 모으기"], ["fish", 50, "강태공", "물고기 50마리 낚기"], ["fishes", 12, "용궁 명부", "물고기 열두 가지 모두 낚기"], ["crop", 30, "흙 묻은 손", "텃밭에서 30번 거두기"], ["stamp", 7, "부지런한 일주일", "심부름 도장 7개"], ["stamp", 30, "동네 일꾼", "심부름 도장 30개"]
+    ["pairs", 10, "손발이 척척", "합동 기술 열 가지 모두 찾기"], ["pair", 100, "눈빛만 봐도", "합동 기술 100번"], ["masks", 8, "탈 많은 집", "탈 여덟 개 모으기"], ["crop", 30, "흙 묻은 손", "텃밭에서 30번 거두기"], ["stamp", 7, "부지런한 일주일", "심부름 도장 7개"], ["stamp", 30, "동네 일꾼", "심부름 도장 30개"]
   ];
   // 윷판 스무 칸. 0번이 출발
   var YUT = ["start", "gold", "sack", "gold", "ink", "rice", "gold", "sack", "gold", "sack", "piece", "gold", "sack", "ink", "gold", "rice", "sack", "gold", "ink", "gold"], YUT_MAX = 10, YUT_SEC = 480;
   // 언제 열리는지(가장 멀리 간 판)
-  var OPEN_AT = { book: 6, prize: 6, pet: 21, yut: 31, train: 41, born: 61, wr: 11, inn: 16, forge: 26, talent: 36, cave: 51, errand: 4, pair: 13, shop: 23, fish: 43, mask: 46, garden: 56 };
+  var OPEN_AT = { book: 6, prize: 6, pet: 21, yut: 31, train: 41, born: 61, wr: 11, inn: 16, forge: 26, talent: 36, cave: 51, errand: 4, pair: 13, shop: 23, mask: 46, garden: 56 };
   // 비법: 단계 5 · 10 · 15에서 둘 중 하나. 열쇠는 전부 %이고 cd만 초
   // atk 이 동료의 공격, spd 빠르기, sk 기술 피해, cd 기술 대기, dbl 두 번 때리기, splash 옆 적에게 번짐, crit 치명타, boss 우두머리, team 모두의 공격, hp 모두의 체력
   var TALENT_AT = [5, 10, 15], TALENTS = {
@@ -87,7 +87,7 @@
   // 주막: 한 그릇에 십 분, 한 시간까지 쌓인다
   var FOODS = { gukbap: { name: "국밥", text: "공격 +50%", cost: 5 }, pajeon: { name: "파전", text: "엽전 두 배", cost: 5 }, sikhye: { name: "식혜", text: "기술 대기 30% 빨리", cost: 4 }, yakgwa: { name: "약과", text: "보따리가 두 배로 나와요", cost: 6 } }, FOOD_SEC = 600, FOOD_MAX = 3600;
   // 시간이 지나면 하나씩 생기는 도전권
-  var TIX = { cave: { max: 3, sec: 1800 }, wr: { max: 3, sec: 1200 }, fish: { max: 5, sec: 600 } }, CAVE_SEC = 60, SELL_IRON = [0, 0, 0, 1, 3], FORGE = 5, FORGE_MAX = 100;
+  var TIX = { cave: { max: 3, sec: 1800 }, wr: { max: 3, sec: 1200 } }, CAVE_SEC = 60, SELL_IRON = [0, 0, 0, 1, 3], FORGE = 5, FORGE_MAX = 100;
   // 합동 기술: 두 동료의 기술을 2초 안에 잇달아 쓰면 나온다. 순서는 ORDER를 따른다
   var PAIR_SEC = 2, PAIRS = {
     "musa+gungsu": { name: "화살 베기", text: "흩어진 적을 한꺼번에 베어요" }, "musa+dosa": { name: "번개 칼", text: "벼락을 두른 칼로 가장 센 적을 쳐요" }, "musa+uiwon": { name: "약 바른 칼", text: "모두에게 독한 약을 8초 동안 발라요" }, "musa+gwangdae": { name: "칼춤", text: "여섯 번을 정신없이 베요" }, "gungsu+dosa": { name: "불화살", text: "모두를 맞히고 불이 붙어요" },
@@ -98,22 +98,16 @@
     gaksi: { name: "각시탈", v: 20, text: "모든 기술을 N% 빨리 다시 써요" }, yangban: { name: "양반탈", v: 60, text: "엽전을 N% 더 벌지만 공격이 15% 약해져요" }, baekjeong: { name: "백정탈", v: 40, text: "우두머리에게 N% 더 아파요" }, halmi: { name: "할미탈", v: 30, text: "쓰러질 때 한 판에 한 번, 체력 N%로 다시 일어나요" },
     malttugi: { name: "말뚝이탈", v: 300, text: "두드리는 힘이 N% 더 세져요" }, cheoyong: { name: "처용탈", v: 100, text: "우두머리 기술을 막는 힘이 N% 늘어요" }, sajatal: { name: "사자탈", v: 100, text: "신명이 N% 더 빨리 차요" }, bune: { name: "부네탈", v: 10, text: "치명타가 N% 더 자주 나요" }
   }, MASK_MAX = 5;
-  // 물고기: w 잘 잡히는 정도, hard 0~1, cm 크기
-  var FISH = {
-    bungeo: { name: "붕어", w: 22, hard: .1, cm: [12, 35], text: "잡히고 나서 왜 잡혔는지 벌써 잊었어요." }, eunneo: { name: "은어", w: 18, hard: .3, cm: [12, 28], text: "수박 냄새가 난대요. 진짜예요." }, ppaga: { name: "빠가사리", w: 16, hard: .25, cm: [10, 25], text: "화가 나면 빠각빠각 소리를 내요." }, ingeo: { name: "잉어", w: 13, hard: .35, cm: [35, 90], text: "폭포를 오르면 용이 된다고 믿고 있어요." },
-    megi: { name: "메기", w: 11, hard: .45, cm: [30, 100], text: "수염으로 맛을 봐요. 떡 맛도 알아요." }, jara: { name: "자라", w: 7, hard: .3, cm: [15, 35], text: "토끼 간 이야기는 꺼내지 말아 주세요." }, ssogari: { name: "쏘가리", w: 6, hard: .6, cm: [20, 60], text: "무늬가 멋진 걸 스스로도 알아요." }, jangeo: { name: "뱀장어", w: 5, hard: .7, cm: [40, 110], text: "먼바다까지 다녀왔어요. 길은 비밀이래요." },
-    gamulchi: { name: "가물치", w: 4, hard: .75, cm: [40, 95], text: "힘이 세서 낚싯대가 먼저 걱정돼요." }, cheolgap: { name: "철갑상어", w: 2.2, hard: .8, cm: [80, 210], text: "이름에 상어가 있지만 상어는 아니에요." }, geumin: { name: "황금 잉어", w: 1.4, hard: .85, cm: [40, 95], text: "놓아주면 소원을 들어준다는데, 이미 잡았네요." }, wangin: { name: "용궁 임금", w: .6, hard: 1, cm: [90, 160], text: "잠깐 바람 쐬러 나왔대요. 용궁에는 비밀이에요." }
-  };
   // 텃밭: 게임 안의 시간으로 자란다. 꺼 둬도 자란다
   var CROPS = { bean: { name: "콩", sec: 1800, get: { rice: 3 } }, byeo: { name: "벼", sec: 7200, get: { rice: 9 } }, hobak: { name: "호박", sec: 14400, get: { sacks: 40 } }, insam: { name: "인삼", sec: 28800, get: { iron: 60, ink: 2 } }, boksunga: { name: "천도복숭아", sec: 86400, get: { piece: 1, rice: 15 } } };
-  var GOODS = { rice: "떡", sacks: "보따리", iron: "쇠", ink: "먹", gold: "엽전", piece: "그림 조각", mask: "탈", wr: "씨름 표", cave: "굴 표", fish: "미끼", yut: "윷" };
+  var GOODS = { rice: "떡", sacks: "보따리", iron: "쇠", ink: "먹", gold: "엽전", piece: "그림 조각", mask: "탈", wr: "씨름 표", cave: "굴 표", yut: "윷" };
   // 장터: 세 가지씩, 세 시간마다 바뀐다. gold는 지금 가장 높은 판에서 적 몇 마리 값인지, need는 열려 있어야 하는 놀이
   var SHOP_SEC = 10800, SHOP = [
     { get: { sacks: 25 }, cost: { rice: 8 } }, { get: { sacks: 70 }, cost: { rice: 18 } }, { get: { iron: 50 }, cost: { rice: 14 }, need: "forge" }, { get: { ink: 4 }, cost: { rice: 12 } }, { get: { rice: 8 }, cost: { gold: 900 } }, { get: { rice: 15 }, cost: { iron: 60 }, need: "forge" }, { get: { rice: 12 }, cost: { ink: 5 } },
-    { get: { mask: 1 }, cost: { rice: 45 }, need: "mask" }, { get: { yut: 4 }, cost: { rice: 9 }, need: "yut" }, { get: { cave: 1, wr: 1 }, cost: { rice: 10 }, need: "cave" }, { get: { fish: 3 }, cost: { rice: 5 }, need: "fish" }, { get: { piece: 1 }, cost: { rice: 28 } }
+    { get: { mask: 1 }, cost: { rice: 45 }, need: "mask" }, { get: { yut: 4 }, cost: { rice: 9 }, need: "yut" }, { get: { cave: 1, wr: 1 }, cost: { rice: 10 }, need: "cave" }, { get: { piece: 1 }, cost: { rice: 28 } }
   ];
   // 오늘의 심부름: [세는 것, 얼마나, 글, 열려 있어야 하는 놀이]
-  var ERRANDS = [["kill", 300, "적 300마리 물리치기"], ["open", 30, "보따리 30개 풀기"], ["tap", 150, "150번 두드리기"], ["skill", 20, "기술 20번 쓰기"], ["train", 15, "수련 15번 하기"], ["wr", 1, "씨름 한 판 이기기", "wr"], ["meal", 1, "주막에서 한 그릇 먹기", "inn"], ["forge", 2, "대장간에서 두 번 벼리기", "forge"], ["pair", 3, "합동 기술 세 번 쓰기", "pair"], ["cave", 1, "도깨비 굴 다녀오기", "cave"], ["fish", 2, "물고기 두 마리 낚기", "fish"], ["crop", 2, "텃밭에서 두 번 거두기", "garden"]];
+  var ERRANDS = [["kill", 300, "적 300마리 물리치기"], ["open", 30, "보따리 30개 풀기"], ["tap", 150, "150번 두드리기"], ["skill", 20, "기술 20번 쓰기"], ["train", 15, "수련 15번 하기"], ["wr", 1, "씨름 한 판 이기기", "wr"], ["meal", 1, "주막에서 한 그릇 먹기", "inn"], ["forge", 2, "대장간에서 두 번 벼리기", "forge"], ["pair", 3, "합동 기술 세 번 쓰기", "pair"], ["cave", 1, "도깨비 굴 다녀오기", "cave"], ["crop", 2, "텃밭에서 두 번 거두기", "garden"]];
   var SKY = { sun: { name: "맑음", icon: "w_sun", text: "엽전이 10% 더 나와요" }, rain: { name: "비", icon: "w_rain", text: "도사가 30% 세져요" }, wind: { name: "바람", icon: "w_wind", text: "궁수가 20% 빨라져요" }, fog: { name: "안개", icon: "w_fog", text: "적의 공격이 15% 약해져요" } }, SKY_SEC = 900;
   // 걷고 싸우며 하는 말. duo는 주고받는 말
   var CHAT = {
@@ -131,5 +125,5 @@
     ["open", 3], ["tap", 20], ["train", 3], ["stage", 5], ["skill", 3], ["open", 10], ["stage", 11], ["ally", 1], ["train", 12], ["spirit", 1], ["stage", 16], ["open", 25], ["sack", 2], ["stage", 21], ["ally", 4], ["skill", 20], ["train", 25], ["stage", 28], ["kill", 300], ["stage", 31]
   ];
   var QTEXT = { open: "보따리 N번 풀기", tap: "화면을 N번 두드려 때리기", train: "수련 N번 하기", stage: "S까지 가기", skill: "기술 N번 쓰기", ally: "동료를 N번 키우기", spirit: "두드려서 신명 N번 내기", sack: "보따리 등급 N단계 만들기", kill: "적 N마리 물리치기" };
-  window.DATA = { CLASSES: CLASSES, MEET: MEET, ORDER: ORDER, FOES: FOES, PASSES: PASSES, JOIN: JOIN, SLOTS: SLOTS, GRADES: GRADES, SUBS: SUBS, TALENTS: TALENTS, TALENT_AT: TALENT_AT, FOODS: FOODS, FOOD_SEC: FOOD_SEC, FOOD_MAX: FOOD_MAX, TIX: TIX, PAIRS: PAIRS, PAIR_SEC: PAIR_SEC, MASKS: MASKS, MASK_MAX: MASK_MAX, FISH: FISH, CROPS: CROPS, GOODS: GOODS, SHOP: SHOP, SHOP_SEC: SHOP_SEC, ERRANDS: ERRANDS, SKY: SKY, SKY_SEC: SKY_SEC, CHAT: CHAT, CAVE_SEC: CAVE_SEC, SELL_IRON: SELL_IRON, FORGE: FORGE, FORGE_MAX: FORGE_MAX, AGAIN: AGAIN, MOVES: MOVES, BOOK: BOOK, BOOK_AT: BOOK_AT, BOOK_BOSS: BOOK_BOSS, PETS: PETS, PET_MAX: PET_MAX, WISH: WISH, PRIZES: PRIZES, YUT: YUT, YUT_MAX: YUT_MAX, YUT_SEC: YUT_SEC, OPEN_AT: OPEN_AT, FOLDS: FOLDS, BONUS: BONUS, INK_COST: INK_COST, TRAIN: TRAIN, QUESTS: QUESTS, QTEXT: QTEXT, STEPS: 10, BOSS_TIME: 30 };
+  window.DATA = { CLASSES: CLASSES, MEET: MEET, ORDER: ORDER, FOES: FOES, PASSES: PASSES, JOIN: JOIN, SLOTS: SLOTS, GRADES: GRADES, SUBS: SUBS, TALENTS: TALENTS, TALENT_AT: TALENT_AT, FOODS: FOODS, FOOD_SEC: FOOD_SEC, FOOD_MAX: FOOD_MAX, TIX: TIX, PAIRS: PAIRS, PAIR_SEC: PAIR_SEC, MASKS: MASKS, MASK_MAX: MASK_MAX, CROPS: CROPS, GOODS: GOODS, SHOP: SHOP, SHOP_SEC: SHOP_SEC, ERRANDS: ERRANDS, SKY: SKY, SKY_SEC: SKY_SEC, CHAT: CHAT, CAVE_SEC: CAVE_SEC, SELL_IRON: SELL_IRON, FORGE: FORGE, FORGE_MAX: FORGE_MAX, AGAIN: AGAIN, MOVES: MOVES, BOOK: BOOK, BOOK_AT: BOOK_AT, BOOK_BOSS: BOOK_BOSS, PETS: PETS, PET_MAX: PET_MAX, WISH: WISH, PRIZES: PRIZES, YUT: YUT, YUT_MAX: YUT_MAX, YUT_SEC: YUT_SEC, OPEN_AT: OPEN_AT, FOLDS: FOLDS, BONUS: BONUS, INK_COST: INK_COST, TRAIN: TRAIN, QUESTS: QUESTS, QTEXT: QTEXT, STEPS: 10, BOSS_TIME: 30 };
 })();
