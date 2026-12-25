@@ -146,7 +146,7 @@
   function knock(S, B) { var g = B.gob, st = stats(S), n = goldAt(S.stage) * 4 * st.gold; B.tapT = .07; S.count.tap++; g.hp--; S.gold += n; B.log.push({ t: "knock" }); if (g.hp <= 0) { n = goldAt(S.stage) * 40 * st.gold; S.gold += n; S.sacks += 6; S.count.gob++; B.gob = null; B.log.push({ t: "gob", gold: n, sacks: 6 }); } return g; }
   /* ---------- 저절로 수련: 보따리 등급을 올릴 돈은 남겨 둔다 ---------- */
   function study(S) {
-    for (var i = 0; i < 40; i++) { var b = null, c = Infinity; for (var k in D.TRAIN) { if (D.TRAIN[k].max && S.train[k] >= D.TRAIN[k].max) continue; var n = trainCost(S, k); if (n < c) { c = n; b = k; } } if (S.sackLv < 15 && c * 8 > sackCost(S.sackLv)) { if (!upSack(S)) return; continue; } if (!b || !train(S, b)) return; }
+    for (var i = 0; i < 40; i++) { var b = null, c = Infinity; for (var k in D.TRAIN) { if (D.TRAIN[k].max && S.train[k] >= D.TRAIN[k].max) continue; var n = trainCost(S, k); if (n < c) { c = n; b = k; } } if (S.sackLv < 15 && c * 30 > sackCost(S.sackLv)) { if (!upSack(S)) return; continue; } if (!b || !train(S, b)) return; }
   }
   function step(S, B, dt) {
     S.time += dt; if (S.yut.n < D.YUT_MAX) { S.yut.t += dt; if (S.yut.t >= D.YUT_SEC) { S.yut.t = 0; S.yut.n++; } } var air = B.cave ? "" : sky(S); if (air !== B.sky) { if (air && B.sky) B.log.push({ t: "sky", k: air }); if (!B.cave) B.seenSky = air; B.sky = air; } if (B.last) { B.last.t -= dt; if (B.last.t <= 0) B.last = null; } if (!S.shop || S.time - S.shop.at >= D.SHOP_SEC) stock(S);
