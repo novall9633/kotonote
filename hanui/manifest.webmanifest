@@ -1,0 +1,17 @@
+{
+  "name": "하늬 연대기",
+  "short_name": "하늬 연대기",
+  "description": "멎어 버린 종소리를 찾아 떠나는 도트 액션 RPG",
+  "lang": "ko",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "background_color": "#1b1930",
+  "theme_color": "#1b1930",
+  "icons": [
+    { "src": "icons/192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

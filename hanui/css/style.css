@@ -1,0 +1,239 @@
+/* 옛날 휴대폰 게임 느낌의 창. 둥근 모서리 대신 계단 모서리를 쓴다 */
+@font-face { font-family: "Galmuri"; src: url("../fonts/Galmuri14.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "Galmuri S"; src: url("../fonts/Galmuri11.woff2") format("woff2"); font-display: swap; }
+:root {
+  --ink: #1b1930; --night: #262446; --dusk: #363361; --line: #5a5596; --text: #f4f0e4; --dim: #b8b3d4; --gold: #ffd45e; --red: #ef5a5f; --blue: #4f97f0; --green: #7fd98a;
+  --big: 15px; --small: 12px; --safe-b: env(safe-area-inset-bottom, 0px); --safe-t: env(safe-area-inset-top, 0px);
+}
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; overflow: hidden; background: var(--ink); color: var(--text); font: var(--big)/1.6 "Galmuri", "Malgun Gothic", sans-serif; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; touch-action: manipulation; }
+canvas { image-rendering: pixelated; }
+[hidden] { display: none !important; }
+#app { position: fixed; inset: 0; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#view { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+
+/* 계단 모서리 창 */
+.box, #talk > button:first-of-type, #panel > div, #me, #quest, #slots button, #tools button, #toast li, #tip {
+  background: var(--night); box-shadow: 0 -3px 0 0 var(--ink), 0 3px 0 0 var(--ink), -3px 0 0 0 var(--ink), 3px 0 0 0 var(--ink), inset 0 0 0 2px var(--line);
+}
+
+/* ── 상태 ─────────────────────── */
+#hud { position: absolute; inset: 0; pointer-events: none; padding: calc(14px + var(--safe-t)) 14px calc(14px + var(--safe-b)); }
+#hud button { pointer-events: auto; }
+#me { position: absolute; left: 14px; top: calc(14px + var(--safe-t)); display: flex; gap: 10px; padding: 8px 12px 8px 8px; width: 292px; }
+#me > canvas { width: 72px; height: 72px; background: #4a6fa0; box-shadow: inset 0 0 0 2px var(--line); flex: none; }
+#me > div { flex: 1; min-width: 0; }
+#me p { display: flex; justify-content: space-between; font: var(--small)/1.4 "Galmuri S"; margin-bottom: 4px; }
+#me b { color: var(--gold); font-weight: 400; font-size: var(--small); }
+.bar { position: relative; height: 14px; background: #131124; margin-top: 4px; overflow: hidden; }
+.bar i, .bar u { position: absolute; inset: 0; transform-origin: 0 50%; background: var(--red); box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .22), inset 0 3px 0 rgba(255, 255, 255, .25); }
+.bar u { background: #fff1; box-shadow: none; }
+.bar.hp i { z-index: 1; } .bar.hp u { background: #ffd9a0; transition: transform .5s .25s; }
+.bar.mp i { background: var(--blue); }
+.bar.xp { height: 6px; } .bar.xp i { background: var(--gold); box-shadow: none; }
+.bar span { position: absolute; inset: 0; z-index: 2; text-align: center; font: var(--small)/14px "Galmuri S"; color: #fff; text-shadow: 1px 1px 0 var(--ink); }
+#cash { color: var(--text); }
+
+#quest { position: absolute; left: 14px; top: calc(116px + var(--safe-t)); max-width: 264px; padding: 7px 12px; text-align: left; font: var(--small)/1.55 "Galmuri S"; opacity: .94; }
+#quest b { display: block; color: var(--gold); font-weight: 400; } #quest span { display: block; } #quest em { font-style: normal; color: var(--green); }
+
+#corner { position: absolute; right: 14px; top: calc(14px + var(--safe-t)); display: grid; justify-items: end; gap: 6px; }
+#place { background: rgba(27, 25, 48, .72); padding: 2px 10px; }
+#mini { opacity: .82; background: rgba(27, 25, 48, .5); width: 132px; }
+#tools { display: flex; gap: 9px; margin-top: 4px; }
+#tools button { position: relative; padding: 5px 9px; font: var(--small)/1.4 "Galmuri S"; }
+#tools kbd, .key { font: var(--small)/1 "Galmuri S"; color: var(--gold); margin-left: 4px; }
+#tools .dot::after { content: ""; position: absolute; right: -5px; top: -5px; width: 9px; height: 9px; background: var(--red); box-shadow: 0 0 0 2px var(--ink); }
+
+/* ── 아래 단추 ─────────────────────── */
+#slots { position: absolute; left: 50%; bottom: calc(16px + var(--safe-b)); transform: translateX(-50%); display: flex; gap: 10px; }
+#slots button { position: relative; width: 52px; height: 52px; display: grid; place-items: center; overflow: visible; touch-action: none; }
+#slots canvas { width: 36px; height: 36px; }
+#slots .key { position: absolute; left: 4px; top: 3px; margin: 0; z-index: 2; text-shadow: 1px 1px 0 var(--ink), -1px 0 0 var(--ink); }
+#slots .n { position: absolute; right: 4px; bottom: 3px; z-index: 2; font: var(--small)/1 "Galmuri S"; text-shadow: 1px 1px 0 var(--ink), -1px 0 0 var(--ink); }
+#slots .cd { position: absolute; inset: 2px; background: rgba(14, 12, 30, .78); transform-origin: 50% 100%; transform: scaleY(0); }
+#slots .t { position: absolute; inset: 0; display: grid; place-items: center; z-index: 2; text-shadow: 2px 2px 0 var(--ink); }
+#slots .lock canvas { opacity: .22; filter: grayscale(1); } #slots .dry canvas { opacity: .4; }
+#slots .ready { animation: ready .35s steps(4); }
+@keyframes ready { 0% { filter: brightness(2.6); } }
+#slots .gap { width: 6px; }
+#slots button.on, #slots button:active { transform: translateY(2px); filter: brightness(1.3); }
+#pad { display: none; }
+
+#boss { position: absolute; left: 50%; bottom: calc(92px + var(--safe-b)); transform: translateX(-50%); width: min(420px, 42vw); text-align: center; text-shadow: 2px 2px 0 var(--ink); }
+#boss b { font-weight: 400; color: #ffb7a8; } #boss span { font: var(--small)/1 "Galmuri S"; color: var(--dim); }
+#boss .bar { box-shadow: 0 0 0 3px var(--ink); } #boss .daze { height: 5px; margin-top: 6px; } #boss .daze i { background: #8fe4ff; box-shadow: none; }
+
+#banner { position: absolute; left: 50%; top: 17%; transform: translateX(-50%); display: grid; gap: 10px; justify-items: center; padding: 0; list-style: none; width: max-content; max-width: calc(100vw - 32px); }
+#banner li { padding: 8px 18px; color: var(--gold); text-align: center; text-shadow: 2px 2px 0 var(--ink); background: rgba(27, 25, 48, .82); box-shadow: 0 2px 0 var(--line), 0 -2px 0 var(--line); animation: pop .18s steps(3); }
+#toast { position: absolute; left: 14px; bottom: calc(18px + var(--safe-b)); display: grid; gap: 9px; justify-items: start; padding: 0; list-style: none; width: max-content; max-width: calc(100vw - 32px); }
+#toast li { display: flex; align-items: center; gap: 8px; padding: 5px 13px; font: var(--small)/1.6 "Galmuri S"; animation: pop .18s steps(3); }
+#toast li.leg { color: var(--gold); } #toast li.leg.set { color: #35e8b0; }
+#toast canvas { width: 24px; height: 24px; }
+@keyframes pop { from { transform: translateY(12px); opacity: 0; } }
+#tip { position: absolute; left: 50%; bottom: calc(92px + var(--safe-b)); transform: translateX(-50%); padding: 6px 14px; white-space: nowrap; }
+#tip .key { margin: 0 7px 0 0; font-size: var(--big); }
+
+/* ── 이야기 ─────────────────────── */
+#talk { position: absolute; left: 50%; bottom: calc(18px + var(--safe-b)); transform: translateX(-50%); width: min(720px, calc(100vw - 28px)); z-index: 4; }
+#talk canvas { position: absolute; left: 18px; bottom: calc(100% + 3px); width: 120px; height: 120px; }
+#talk > button:first-of-type { display: block; width: 100%; min-height: 118px; text-align: left; padding: 16px 22px 26px; position: relative; }
+#talk b { display: block; font-weight: 400; color: var(--gold); margin-bottom: 4px; } #talk b:empty { display: none; }
+#talk span { white-space: pre-wrap; word-break: keep-all; }
+#talk small { position: absolute; right: 18px; bottom: 10px; font: var(--small)/1 "Galmuri S"; color: var(--dim); }
+#talk .skip { position: absolute; right: 6px; bottom: calc(100% + 12px); font: var(--small)/1 "Galmuri S"; padding: 9px 12px; background: var(--ink); color: var(--dim); }
+
+/* ── 창 ─────────────────────── */
+#panel { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; background: rgba(15, 13, 32, .66); padding: calc(12px + var(--safe-t)) 14px calc(12px + var(--safe-b)); }
+#panel > div { width: min(680px, 100%); max-height: 100%; overflow: auto; padding: 18px 20px 20px; scrollbar-color: var(--line) transparent; }
+#panel h2 { font-size: var(--big); font-weight: 400; color: var(--gold); display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+#panel h3 { font: var(--small)/1.5 "Galmuri S"; color: var(--dim); margin: 14px 0 6px; }
+#panel p { word-break: keep-all; }
+.btn { background: var(--dusk); padding: 8px 14px; box-shadow: inset 0 0 0 2px var(--line), inset 0 -5px 0 rgba(0, 0, 0, .18); min-height: 40px; }
+.btn:hover, .btn:focus-visible { background: #4a4685; } .btn.hot { background: #a8353f; box-shadow: inset 0 0 0 2px #ef8a80, inset 0 -5px 0 rgba(0, 0, 0, .18); } .btn.hot:hover { background: #c3444c; }
+.btn.now { min-height: 32px; padding: 4px 11px; margin-left: 6px; } .btn:disabled { opacity: .62; filter: saturate(.35); cursor: default; } .btn.x { min-height: 32px; padding: 4px 11px; font: var(--small)/1.4 "Galmuri S"; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.s { font: var(--small)/1.65 "Galmuri S"; color: var(--dim); }
+.pic { width: 40px; height: 40px; flex: none; }
+.bagtop { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.wear { display: flex; gap: 8px; align-items: center; padding: 8px; background: #1f1d3a; text-align: left; min-width: 0; } .wear > span { min-width: 0; font: var(--small)/1.5 "Galmuri S"; } .wear b { font-weight: 400; display: block; }
+.nums { display: flex; flex-wrap: wrap; gap: 2px 18px; margin-top: 10px; } .nums b { color: var(--text); font-weight: 400; }
+.cells { display: grid; grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: 6px; }
+.cells button, .cells i { aspect-ratio: 1; background: #1f1d3a; box-shadow: inset 0 0 0 2px var(--c, #35325c); display: grid; place-items: center; position: relative; }
+.cells .pic { width: 32px; height: 32px; } .cells .up::after { content: "▲"; position: absolute; right: 3px; top: 1px; font: var(--small)/1 "Galmuri S"; color: var(--green); }
+.cells [aria-pressed="true"] { background: var(--dusk); outline: 3px solid var(--gold); outline-offset: -1px; }
+.look { display: flex; gap: 12px; align-items: center; min-height: 84px; margin-top: 12px; padding: 10px 12px; background: #1f1d3a; } .look > div:nth-of-type(1) { flex: 1; min-width: 0; }
+.good { color: var(--green); } .bad { color: #ff8f88; }
+.skill { display: grid; grid-template-columns: 40px 1fr auto; gap: 12px; align-items: center; padding: 9px 0; border-top: 2px solid #35325c; } .skill b { font-weight: 400; }
+.pips { display: inline-flex; gap: 3px; margin-left: 8px; } .pips i { width: 8px; height: 8px; background: #131124; } .pips i.on { background: var(--gold); }
+.tight { gap: 6px; flex-wrap: nowrap; } .two { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+.list { display: grid; gap: 9px; } .list .btn { width: 100%; text-align: left; }
+.job { padding: 9px 12px; background: #1f1d3a; } .job b { font-weight: 400; color: var(--gold); } .job.end { opacity: .5; }
+.guide { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; } .guide dt { color: var(--gold); } .guide dd { margin: 0; }
+
+/* ── 첫 화면 ─────────────────────── */
+#front { position: absolute; inset: 0; z-index: 6; display: grid; align-content: center; justify-items: center; gap: 22px; text-align: center; background: linear-gradient(rgba(22, 19, 48, .82), rgba(22, 19, 48, .3) 45%, rgba(22, 19, 48, .86)); padding: 20px; }
+#front h1 { font-size: clamp(45px, 9vw, 75px); font-weight: 400; line-height: 1.2; color: #fff; text-shadow: 0 4px 0 #a8353f, 0 8px 0 var(--ink), 4px 0 0 var(--ink), -4px 0 0 var(--ink), 0 -4px 0 var(--ink); }
+#front h1 small { display: block; font-size: var(--big); color: var(--gold); margin-bottom: 14px; text-shadow: 2px 2px 0 var(--ink); }
+#go { display: grid; gap: 10px; width: 230px; } #go .btn { min-height: 48px; }
+#keys { text-shadow: 2px 2px 0 var(--ink); color: var(--dim); font: var(--small)/1.8 "Galmuri S"; }
+body:not(.title) #front, body.title #hud { display: none; }
+body.busy #slots, body.busy #tip, body.busy #pad { visibility: hidden; }
+#fade { position: absolute; inset: 0; background: #0d0b18; opacity: 0; pointer-events: none; z-index: 7; transition: opacity .22s steps(5); } #fade.on { opacity: 1; }
+
+/* ── 손가락으로 할 때 ─────────────────────── */
+.touch #pad { display: block; position: absolute; left: calc(16px + env(safe-area-inset-left, 0px)); bottom: calc(26px + var(--safe-b)); width: 150px; height: 150px; pointer-events: auto; touch-action: none; }
+.touch #pad i { position: absolute; width: 50px; height: 50px; background: rgba(38, 36, 70, .72); box-shadow: inset 0 0 0 2px var(--line); } .touch #pad .u { left: 50px; top: 0; } .touch #pad .d { left: 50px; bottom: 0; } .touch #pad .l { left: 0; top: 50px; } .touch #pad .r { right: 0; top: 50px; } .touch #pad i.on { background: var(--gold); }
+.touch #pad b { position: absolute; left: 50px; top: 50px; width: 50px; height: 50px; background: rgba(38, 36, 70, .72); }
+.touch #slots { left: auto; right: calc(12px + env(safe-area-inset-right, 0px)); bottom: calc(20px + var(--safe-b)); transform: none; width: 208px; height: 196px; display: block; pointer-events: none; }
+.touch #slots button { position: absolute; width: 54px; height: 54px; } .touch #slots .gap { display: none; } .touch #slots .key { display: none; }
+.touch #slots [data-k="atk"] { width: 76px; height: 76px; right: 0; bottom: 0; } .touch #slots [data-k="atk"] canvas { width: 54px; height: 54px; }
+.touch #slots [data-k="roll"] { right: 88px; bottom: 0; } .touch #slots [data-k="q"] { right: 88px; bottom: 66px; } .touch #slots [data-k="w"] { right: 22px; bottom: 88px; } .touch #slots [data-k="e"] { right: 88px; bottom: 132px; } .touch #slots [data-k="r"] { right: 22px; bottom: 154px; }
+.touch #slots [data-k="hp"] { right: 154px; bottom: 0; } .touch #slots [data-k="mp"] { right: 154px; bottom: 66px; }
+.touch #tools kbd { display: none; } .touch #tools button { min-height: 40px; min-width: 44px; }
+.touch #toast { bottom: calc(200px + var(--safe-b)); } .touch #tip { bottom: 24%; min-height: 44px; } .touch #tip .key { display: none; }
+.touch .btn { min-height: 44px; } .touch #panel h2 .key { display: none; }
+#talk > button:focus-visible { outline: 0; }
+
+@media (max-width: 700px) {
+  #me { width: min(250px, 62vw); padding: 6px 9px 6px 6px; gap: 7px; left: 10px; top: calc(10px + var(--safe-t)); } #me > canvas { width: 48px; height: 48px; align-self: center; }
+  #quest { left: 10px; top: calc(94px + var(--safe-t)); max-width: min(250px, 62vw); } #corner { right: 10px; top: calc(10px + var(--safe-t)); } #mini { width: 96px; } #tools { gap: 7px; flex-wrap: wrap; justify-content: end; width: 100px; }
+  #boss { width: calc(100vw - 40px); } body:not(.touch) #toast { bottom: calc(76px + var(--safe-b)); } #slots { gap: 6px; } #slots button { width: 40px; height: 44px; }
+  .bagtop { grid-template-columns: 1fr; gap: 6px; } #talk canvas { width: 96px; height: 96px; } #panel > div { padding: 14px; } .look { flex-wrap: wrap; }
+}
+@media (max-width: 700px) and (orientation: portrait) { #banner { top: 27%; } .touch:not(.title) #view { height: calc(100% - 226px - var(--safe-b)); } .touch #tip { bottom: calc(290px + var(--safe-b)); } .touch #boss { bottom: calc(238px + var(--safe-b)); } .touch #toast { bottom: calc(342px + var(--safe-b)); } }
+@media (max-height: 460px) { #quest { max-width: 210px; top: calc(100px + var(--safe-t)); } #mini { display: none; } #me { width: 252px; padding: 5px 9px 5px 5px; } #me > canvas { width: 60px; height: 60px; align-self: center; } .touch #toast { bottom: 20px; left: 182px; } #talk > button:first-of-type { min-height: 92px; } #boss { width: 34vw; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* ── 직업 고르기 ─────────────────────── */
+#go { width: min(820px, 100%); gap: 14px; }
+.jobs { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; }
+.jobs button { display: grid; justify-items: center; padding: 8px 4px 10px; background: rgba(38, 36, 70, .86); box-shadow: inset 0 0 0 2px var(--line); }
+.jobs canvas { width: 108px; height: 114px; max-width: 100%; object-fit: contain; }
+.jobs b { font-weight: 400; } .jobs small { font: var(--small)/1.5 "Galmuri S"; color: var(--dim); }
+.jobs [aria-pressed="true"] { background: #4a4685; box-shadow: inset 0 0 0 3px var(--gold); } .jobs [aria-pressed="true"] b { color: var(--gold); }
+.about { background: rgba(38, 36, 70, .86); padding: 12px 16px; word-break: keep-all; box-shadow: inset 0 0 0 2px var(--line); }
+.about .s { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 16px; margin-top: 4px; } .about .key { font-style: normal; margin: 0 5px 0 0; }
+.start { justify-content: center; } .start .btn { min-width: 150px; }
+@media (max-width: 480px) { .jobs { gap: 6px; grid-template-columns: repeat(3, 1fr); } .jobs canvas { width: 72px; height: 76px; } .start .btn { min-width: 120px; } }
+@media (max-height: 640px) { #front { gap: 12px; } #front h1 { font-size: 40px; } #front h1 small { margin-bottom: 4px; } .jobs canvas { width: 72px; height: 76px; } }
+@media (max-height: 460px) { #front { gap: 8px; padding: 8px 20px; } #front h1 { font-size: 30px; } #front h1 small, #keys { display: none; } .jobs canvas { width: 54px; height: 57px; } .jobs button { padding: 4px; } .about { padding: 6px 12px; } #go { gap: 8px; } }
+
+/* ── 장비 사냥: 전설 · 도감 · 벼리기 ─────────────────────── */
+.gold { color: #ffb02e; } .pic.off { filter: brightness(0); opacity: .45; }
+#quest .ev { color: #8fe4ff; }
+.cells .leg { background: #4a3413; animation: glow 1.4s steps(6) infinite alternate; } @keyframes glow { to { background: #7a541a; } }
+.legs { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 8px; margin-top: 12px; }
+.legs > div { display: grid; grid-template-columns: 40px 1fr; gap: 10px; padding: 9px 11px; background: #1f1d3a; } .legs > .on { box-shadow: inset 0 0 0 2px #ffb02e; } .legs .on p:first-child { color: #ffb02e; } .legs .from { color: #8fe4ff; }
+.tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .tabs .btn { padding: 8px 6px; word-break: keep-all; }
+.said { min-height: 3.3em; }
+.gem { width: 24px; height: 24px; margin: 8px; background: var(--c); box-shadow: inset -5px -5px 0 rgba(0, 0, 0, .25), inset 4px 4px 0 rgba(255, 255, 255, .35); transform: rotate(45deg) scale(.8); }
+.skill.hit .pic { animation: knock .14s steps(3); } @keyframes knock { 0% { transform: translateY(-9px) rotate(-8deg); } 60% { transform: translateY(4px); filter: brightness(2.4); } }
+.skill.win { animation: win .6s steps(6); } @keyframes win { 0% { background: #3f7a4a; } } .skill.great { animation: great .9s steps(9); } @keyframes great { 0%, 40% { background: #a8761c; } 20% { background: #ffdf8a; } } .skill.fail { animation: fail .4s steps(4); } @keyframes fail { 0% { background: #6e2a38; transform: translateX(-6px); } 40% { transform: translateX(5px); } }
+@media (max-width: 480px) { .tabs .btn { padding: 8px 2px; font: var(--small)/1.4 "Galmuri S"; } .skill .tight { flex-direction: column; } }
+/* 세트 */
+.set { color: #35e8b0; } .dim { opacity: .62; }
+.cells .leg.set { background: #0f4038; animation-name: glowset; } @keyframes glowset { to { background: #17695a; } }
+.tabs:has(> :nth-child(2):last-child) { grid-template-columns: 1fr 1fr; }
+.sets { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px; margin-top: 10px; } .setbox { padding: 8px 11px; background: #14302f; } .setbox b, .setrow b { font-weight: 400; }
+.setrow { padding: 10px 12px; margin-top: 8px; background: #1f1d3a; word-break: keep-all; } .setrow .from { color: #8fe4ff; }
+.parts { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; } .parts span { display: grid; justify-items: center; gap: 2px; width: 52px; padding: 6px 2px 4px; background: #131124; } .parts .on { box-shadow: inset 0 0 0 2px #35e8b0; background: #14302f; } .parts small { font: var(--small)/1.3 "Galmuri S"; color: var(--dim); } .parts .pic { width: 32px; height: 32px; }
+.skill.hunt { grid-template-columns: 1fr auto; } .hunt b { font-weight: 400; } .hunt .tight { align-items: center; flex-direction: row; flex-wrap: nowrap; } .hunt .lvn { min-width: 48px; text-align: center; color: var(--gold); }
+#me #buff { position: absolute; left: calc(100% + 12px); top: 2px; width: max-content; margin: 0; color: #ffcf6a; text-shadow: 1px 1px 0 var(--ink), -1px 0 0 var(--ink), 0 -1px 0 var(--ink); }
+@media (max-width: 760px) { #me #buff { display: none; } }
+@media (max-width: 480px) { .skill.hunt { grid-template-columns: 1fr; } .hunt .tight { justify-content: flex-start; } }
+#boss p { width: max-content; max-width: 100%; margin: 0 auto 6px; padding: 2px 12px 3px; background: rgba(27, 25, 48, .82); }
+/* 잠금 */
+.cells .lkd { position: absolute; left: 1px; bottom: 1px; width: 16px; height: 16px; }
+.wear { position: relative; } .wear .lk { position: absolute; right: 0; top: 0; width: 34px; height: 34px; display: grid; place-items: center; opacity: .3; filter: grayscale(1); } .wear .lk .pic { width: 16px; height: 16px; } .wear .lk.on { opacity: 1; filter: none; } .wear .lk:hover, .wear .lk:focus-visible { opacity: 1; } .wear b { padding-right: 24px; }
+
+/* 두 번째 전직 */
+.ways { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .way { margin-top: 0; display: flex; flex-direction: column; box-shadow: inset 0 4px 0 var(--w); } .way.on { box-shadow: inset 0 0 0 2px var(--w), inset 0 6px 0 var(--w); } .way .row { margin-top: auto; } .way .row .btn { width: 100%; } .wh { display: grid; grid-template-columns: 72px 1fr; gap: 10px; align-items: center; } .wh canvas { width: 72px; height: 84px; image-rendering: pixelated; } .wh b { color: var(--w); } .wm { padding: 6px 9px; margin: 6px 0 0; background: #131124; } .wm.sp { margin: 2px 0 12px; color: #fff; }
+.tree.wy { grid-template-columns: 1fr; margin-top: -4px; } .tree.wy > div { grid-template-columns: repeat(3, 1fr); } .tree.wy > div > p { grid-column: 1 / -1; color: var(--gold); } .btn.wide { width: 100%; margin-bottom: 12px; }
+@media (max-width: 640px) { .ways { grid-template-columns: 1fr; } }
+
+/* 기술 고르기 · 특성 */
+.tree { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0; } .tree > div { display: grid; gap: 6px; align-content: start; padding: 8px; background: #1f1d3a; min-width: 0; } .tree > .on { background: #2a2450; box-shadow: inset 0 0 0 2px var(--gold); } .tree > div > p { text-align: center; } .tree > .on > p { color: var(--gold); }
+.tile { position: relative; display: grid; grid-template-columns: 34px 1fr; column-gap: 8px; align-items: center; min-width: 0; min-height: 52px; padding: 6px 8px; text-align: left; background: #131124; box-shadow: inset 0 0 0 2px #35325c, inset 0 -5px 0 -1px var(--rune, transparent); } .tile .pic { grid-row: 1 / 3; width: 32px; height: 32px; } .tile b { font: var(--small)/1.35 "Galmuri S"; word-break: keep-all; } .tile small { font: var(--small)/1.35 "Galmuri S"; color: var(--dim, #a49cc8); }
+.tile .key { position: absolute; right: 4px; bottom: 7px; margin: 0; padding: 2px 5px; background: #a8353f; color: #fff; } .tile[aria-pressed="true"] { background: #3a3670; box-shadow: inset 0 0 0 2px #fff, inset 0 -5px 0 -1px var(--rune, transparent); } .tile.locked .pic { filter: grayscale(1) brightness(.6); } .tile.locked b { opacity: .6; }
+.pickd, .path { padding: 12px; background: #1f1d3a; } .path { margin-top: 10px; } .path.on { background: #2a2450; box-shadow: inset 0 0 0 2px var(--gold); } .pickd b, .path b { font-weight: 400; } .ph { display: grid; grid-template-columns: 40px 1fr; gap: 12px; align-items: start; margin-bottom: 10px; } .path .from { color: #8fe4ff; }
+.tier { display: grid; grid-template-columns: 34px 1fr; gap: 8px; padding: 5px 0; } .tier b { text-align: center; background: #131124; } .path .row { margin-top: 10px; }
+.puts { display: flex; align-items: center; gap: 7px; } .puts .btn { min-width: 44px; padding: 8px 10px; } .runes { display: grid; grid-template-columns: repeat(6, 1fr); gap: 7px; } .runes .btn { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 4px; } .runes .gem { width: 10px; height: 10px; flex: none; } .runes .btn[aria-pressed="true"] { background: #131124; box-shadow: inset 0 0 0 3px var(--c); }
+#slots button::before { content: ""; position: absolute; left: 4px; right: 4px; bottom: 3px; height: 3px; background: var(--rune, transparent); z-index: 1; } .about .from b { color: var(--gold); font-weight: 400; }
+@media (max-width: 560px) { .tree { gap: 5px; } .tree > div { padding: 5px; } .tile { grid-template-columns: 1fr; justify-items: center; text-align: center; padding: 7px 3px 9px; } .tile .pic { grid-row: auto; } .tile .key { right: 3px; top: 3px; bottom: auto; } .runes { grid-template-columns: repeat(3, 1fr); } }
+
+/* 꿈길 */
+.cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 4px; } .card { display: grid; justify-items: center; align-content: start; gap: 9px; padding: 18px 12px 14px; text-align: center; white-space: normal; } .card .pic { width: 48px; height: 48px; } .card b { font-weight: 400; color: var(--gold); } .card span { font: var(--small)/1.6 "Galmuri S"; min-height: 4.8em; } .card small { font: var(--small)/1.5 "Galmuri S"; color: var(--dim); }
+.card:focus-visible, .card:hover { background: #4a4685; }
+.pows { display: flex; flex-wrap: wrap; gap: 6px; } .pows span { display: inline-flex; align-items: center; gap: 6px; padding: 5px 9px 5px 6px; background: #131124; font: var(--small)/1.5 "Galmuri S"; } .pows .pic { width: 16px; height: 16px; }
+@media (max-width: 560px) { .cards { grid-template-columns: 1fr; gap: 8px; } .card { grid-template-columns: 40px 1fr; justify-items: start; text-align: left; padding: 12px; gap: 2px 12px; } .card .pic { width: 32px; height: 32px; grid-row: 1 / 4; } .card span { min-height: 0; } }
+
+/* ── 보석과 동료 ─────────────────────── */
+.tabs.more { margin-bottom: 12px; } .tabs.more .btn { min-height: 38px; padding: 5px 8px; }
+.gemrows { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+.gemrow { display: grid; grid-template-columns: 1fr repeat(3, 48px); gap: 6px; align-items: center; padding: 8px 8px 8px 12px; background: #1f1d3a; } .gemrow.trio { box-shadow: inset 0 0 0 2px var(--gold); } .gemrow b { font-weight: 400; }
+.hole { width: 48px; height: 48px; display: grid; place-items: center; position: relative; background: #131124; box-shadow: inset 0 0 0 2px #35325c; } .hole .pic, .gems .pic { width: 32px; height: 32px; }
+.hole[aria-pressed="true"] { outline: 3px solid var(--gold); outline-offset: -1px; } .hole.shut { font: var(--small)/1 "Galmuri S"; color: var(--dim); background: none; }
+.hole i, .gems button i { all: unset; position: absolute; right: 4px; bottom: 3px; font: var(--small)/1 "Galmuri S"; color: #fff; text-shadow: 1px 1px 0 var(--ink), -1px -1px 0 var(--ink), 1px -1px 0 var(--ink), -1px 1px 0 var(--ink); }
+.gems button small { position: absolute; left: 5px; top: 4px; font: var(--small)/1 "Galmuri S"; color: var(--gold); } .gems > p { grid-column: 1 / -1; }
+.gemsum { display: flex; flex-wrap: wrap; gap: 2px 16px; margin-top: 10px; } .gemsum b { font-weight: 400; }
+.skill.pal { grid-template-columns: 64px 1fr auto; } .pal .pic { width: 64px; height: 64px; } .pal.on { background: linear-gradient(90deg, rgba(255, 212, 94, .14), transparent); } .pal.no { opacity: .62; }
+.palxp { height: 6px; margin-top: 6px; max-width: 220px; } .palxp i { background: #ffc09a; }
+@media (max-width: 560px) { .gemrows { grid-template-columns: 1fr; } .skill.pal { grid-template-columns: 48px 1fr; } .pal .pic { width: 48px; height: 48px; } .pal .tight { grid-column: 2; flex-direction: row; } }
+.cards.four { grid-template-columns: repeat(4, 1fr); } .skill.gone { opacity: .45; } .said .pic { width: 24px; height: 24px; vertical-align: -6px; }
+@media (max-width: 560px) { .cards.four { grid-template-columns: 1fr; } }
+#me p { white-space: nowrap; gap: 6px; } #lv { overflow: hidden; }
+#quest > * { pointer-events: none; }   /* 1초마다 글이 바뀌어도 누르던 것이 끊기지 않게 */
+#panel > div:focus { outline: 0; }
+#boss:not([hidden]) ~ #tip { bottom: calc(160px + var(--safe-b)); }
+@media (max-width: 700px) and (orientation: portrait) { .touch #boss:not([hidden]) ~ #tip { bottom: calc(296px + var(--safe-b)); } }
+
+/* 내 집 */
+.tabs.four { grid-template-columns: repeat(4, 1fr); } .cozy { padding: 10px 12px; background: #1f1d3a; } .cozy b { font-weight: 400; } .cozy .bar { margin: 8px 0; }
+.decos { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; } .decos button { display: grid; justify-items: center; align-content: start; gap: 3px; padding: 10px 4px 9px; background: #1f1d3a; box-shadow: inset 0 0 0 2px #35325c; text-align: center; min-width: 0; } .decos button:hover:not(:disabled) { background: var(--dusk); }
+.decos .on { box-shadow: inset 0 0 0 2px #5fa850; } .decos canvas { width: 72px; height: 72px; background: linear-gradient(#5b8f58 0 0) 0 100% / 100% 14px no-repeat; } .decos b { font-weight: 400; word-break: keep-all; } .decos small { font: var(--small)/1.4 "Galmuri S"; color: var(--dim); } .decos button:disabled { opacity: .62; cursor: default; } .decos .off { filter: brightness(0); opacity: .5; }
+.fishes > .on { box-shadow: inset 0 0 0 2px var(--c); } .fishes .on p:first-child { color: var(--text); } .fishes .btn.now { margin: 6px 0 0; }
+#tip .dim { color: var(--dim); margin-left: 12px; }
+@media (max-width: 480px) { .decos { grid-template-columns: repeat(3, 1fr); } .decos canvas { width: 48px; height: 48px; } .decos small { font-size: 11px; } .tabs.four { gap: 5px; } }
